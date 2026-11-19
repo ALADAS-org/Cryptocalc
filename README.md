@@ -1,4 +1,4 @@
-## CryptoCalc 0.5.35
+## CryptoCalc 0.5.36
 ![](https://github.com/ALADAS-org/cryptocalc/blob/master/_doc/Screenshots/Entropy_Wallet_0_4_5_EN.gif)
 1. Purpose  
    _CryptoCalc_ is a _Cryptocurrency wallet generator_ provided as a standalone non custodial desktop application.    
@@ -189,7 +189,34 @@
 				       - `X` is a reference to _LinuX_ (and the family of `uniX` like _Operating Systems_) 
 			  
 4. Release notes
-    - `0.5.35`: This version
+    - `0.5.36`: This version
+		- Bug Fix: secret phrases typed or pasted were not validated: the checksum was never
+		  checked, an unknown word or an invalid word index silently gave another wallet, and a
+		  missing phrase was replaced by a hard-coded one. An invalid phrase is now rejected
+		  (word count, unknown word, ambiguous word, invalid index, checksum).
+		- Bug Fix: Greek and Latin wordlists: about 6% and 1% of the phrases were read back
+		  as another wallet
+		- Bug Fix: `Entropy Converter` ignored 21-word phrases and could freeze on an invalid phrase
+		- Bug Fix: startup crash with dependencies published as ES modules only
+		- Install: no compiler (Visual Studio) needed anymore: `npm install` also downloads
+		  `better-sqlite3` built for Electron, on Windows and Linux
+		- Tests, evolution since 0.5.35:
+		  - Unit tests (Jest): 1554 -> 1661 tests (+6.9%), 34 -> 38 test files (+11.8%)
+		  - End-to-end tests (Playwright): 20 -> 22 tests (+10%)
+		  - Mutation testing: 0 -> 1 source file (`bip39_utils.js`)
+		- Tests: mutation testing ("Mutator" approach, StrykerJS) to tighten the safety net:
+		  small bugs ("mutants") are planted in a source file and its tests must detect them.
+		  Not part of `npm test`: `npm run test:mutation -- bip39_utils`.
+		  First score on `bip39_utils.js`: 49.8%; it revealed untested parts (wordlist contents,
+		  non-standard phrase sizes), to be covered next.
+		- Known issues (fixes planned):
+		  - In the main window, pasting an invalid phrase is ignored without any message yet
+		  - In `HD Wallet` mode, the address index is hardened (`m/44'/coin'/0'/0/0'`):
+		    a phrase imported in another wallet (Ledger, Trezor, Electrum, MetaMask...) shows other addresses
+		  - Keys are computed from the English phrase, even when a phrase in another language is displayed
+		  - `Cardano` (HD Wallet) ignores the `Bip39 passphrase` and the `account`
+		  - BIP38: the decrypted key gives the uncompressed address, not the displayed one
+    - `0.5.35`
 		- Bug Fix: `Sui` (HD Wallet) and `Terra` (Simple Wallet) generated a random key unrelated to
 		  the displayed secret phrase: the phrase could not restore the wallet.
 		  For wallets generated with a previous version, the saved Private Key (`.wits`) still matches
@@ -211,16 +238,26 @@
 		  an invalid `options.json` no longer crashes the application (default options are used).
 		- Bug Fix: `Entropy` combo box not updated; default entropy size is 256 bits
 		- Bug Fix: random index out of range (fortune cookie, random logo)
+		- Code: single table of the BIP39 sizes (word count, entropy and checksum bits),
+		  shared by the main process and the GUI
 		- Repository: Git history rewritten on 2026-11-13 (old logs, installer and test wallets removed).
 		  Clones made before this date are obsolete: clone the repository again.
-		- Tests: 1554 unit tests (Jest), including "golden addresses" which freeze the address,
-		  private key, WIF, derivation path and phrase of every blockchain; End-to-end tests (Playwright)
+		  Generated wallets (`_output/`, `*.wits`) and the installer are no longer committed (`.gitignore`);
+		  `generate_file_URIs.py` lists only the files known to Git (`files.txt`)
+		- Tests, evolution since 0.5.34:
+		  - Unit tests (Jest): 863 -> 1554 tests (+80%), 21 -> 34 test files (+62%)
+		  - End-to-end tests (Playwright): 6 -> 20 tests (+233%): classic use cases, phrase language,
+		    no secret in clear text in the traces; the app is started like `npm start`
+		  - "Golden addresses": 0 -> 80 reference wallets (address, private key, WIF, derivation
+		    path and phrase of every blockchain), checked by every `npm test`
 		- Known issues (fixes planned):
 		  - In `HD Wallet` mode, the address index is hardened (`m/44'/coin'/0'/0/0'`):
 		    a phrase imported in another wallet (Ledger, Trezor, Electrum, MetaMask...) shows other addresses
 		  - Keys are computed from the English phrase, even when a phrase in another language is
 		    displayed: restored in another wallet, a non-English phrase gives other addresses
 		  - `Cardano` (HD Wallet) ignores the `Bip39 passphrase` and the `account`
+		  - Secret phrases typed or pasted are not validated (checksum, unknown words)
+		  - BIP38: the decrypted key gives the uncompressed address, not the displayed one
     - `0.5.34`
 		- Bug Fix: 
 		  Regression in `HD Wallet` mode, it was not possibles to change `account` or `address_index` fields in the GUI
