@@ -235,6 +235,29 @@ const UPDATE_MSG                          = "Use the [Update] button to refresh 
 
 const NOT_SAME_LANG_MSGID                 = "NOT_SAME_LANG_MSGID";
 const INVALID_WORD_COUNT_MSGID            = "INVALID_WORD_COUNT_MSGID";
+const SEEDPHRASE_UNKNOWN_WORD_MSGID       = "SEEDPHRASE_UNKNOWN_WORD_MSGID";
+const SEEDPHRASE_AMBIGUOUS_WORD_MSGID     = "SEEDPHRASE_AMBIGUOUS_WORD_MSGID";
+const SEEDPHRASE_INDEX_OUT_OF_RANGE_MSGID = "SEEDPHRASE_INDEX_OUT_OF_RANGE_MSGID";
+const SEEDPHRASE_CHECKSUM_MSGID           = "SEEDPHRASE_CHECKSUM_MSGID";
+
+// Reasons of an invalid secret phrase ('reason' of Bip39Utils.ValidateMnemonics)
+// NB: same values as MNEMONICS_ERROR in bip39_utils.js, which the Renderer does not load
+const MNEMONICS_ERROR_REASON = Object.freeze({
+	WORD_COUNT:         'WORD_COUNT',
+	UNKNOWN_WORD:       'UNKNOWN_WORD',
+	AMBIGUOUS_WORD:     'AMBIGUOUS_WORD',
+	INDEX_OUT_OF_RANGE: 'INDEX_OUT_OF_RANGE',
+	CHECKSUM:           'CHECKSUM',
+});
+
+// Status bar message of each reason; '{word}' and '{position}' are replaced in the message
+const MNEMONICS_ERROR_MSGIDS = Object.freeze({
+	[MNEMONICS_ERROR_REASON.WORD_COUNT]:         INVALID_WORD_COUNT_MSGID,
+	[MNEMONICS_ERROR_REASON.UNKNOWN_WORD]:       SEEDPHRASE_UNKNOWN_WORD_MSGID,
+	[MNEMONICS_ERROR_REASON.AMBIGUOUS_WORD]:     SEEDPHRASE_AMBIGUOUS_WORD_MSGID,
+	[MNEMONICS_ERROR_REASON.INDEX_OUT_OF_RANGE]: SEEDPHRASE_INDEX_OUT_OF_RANGE_MSGID,
+	[MNEMONICS_ERROR_REASON.CHECKSUM]:           SEEDPHRASE_CHECKSUM_MSGID,
+});
 
 const trace2MainSync = async ( msg ) => {
 	await window.ipcMain.logToMainSync( msg );

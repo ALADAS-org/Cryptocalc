@@ -172,6 +172,7 @@ https://raw.githubusercontent.com/aladas-org/cryptocalc/master/tests/jest/unit/u
 https://raw.githubusercontent.com/aladas-org/cryptocalc/master/tests/jest/unit/view/helpers/main_gui_sandbox.js
 https://raw.githubusercontent.com/aladas-org/cryptocalc/master/tests/jest/unit/view/main_gui_bip85.test.js
 https://raw.githubusercontent.com/aladas-org/cryptocalc/master/tests/jest/unit/view/main_gui_method_refs.test.js
+https://raw.githubusercontent.com/aladas-org/cryptocalc/master/tests/jest/unit/view/main_gui_paste.test.js
 https://raw.githubusercontent.com/aladas-org/cryptocalc/master/tests/jest/unit/wallet/README_HDWALLET_CORRECTIONS.md
 https://raw.githubusercontent.com/aladas-org/cryptocalc/master/tests/jest/unit/wallet/README_HDWALLET_TESTS.md
 https://raw.githubusercontent.com/aladas-org/cryptocalc/master/tests/jest/unit/wallet/address_validation.test.js
@@ -187,6 +188,7 @@ https://raw.githubusercontent.com/aladas-org/cryptocalc/master/tests/playwright/
 https://raw.githubusercontent.com/aladas-org/cryptocalc/master/tests/playwright/e2e/hd_wallet_usecase.test.js
 https://raw.githubusercontent.com/aladas-org/cryptocalc/master/tests/playwright/e2e/helpers/bip39_references.js
 https://raw.githubusercontent.com/aladas-org/cryptocalc/master/tests/playwright/e2e/helpers/gui_actions.js
+https://raw.githubusercontent.com/aladas-org/cryptocalc/master/tests/playwright/e2e/mnemonics_paste.test.js
 https://raw.githubusercontent.com/aladas-org/cryptocalc/master/tests/playwright/e2e/no_secrets_in_traces.test.js
 https://raw.githubusercontent.com/aladas-org/cryptocalc/master/tests/playwright/playwright.config.js
 https://raw.githubusercontent.com/aladas-org/cryptocalc/master/tests/playwright/setup.js

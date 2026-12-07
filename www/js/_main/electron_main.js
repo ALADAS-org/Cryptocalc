@@ -133,6 +133,7 @@ const { CMD_OPEN_WALLET,
 		ToMain_RQ_MNEMONIC_TO_WORD_INDEX, ToMain_RQ_MNEMONICS_TO_WORD_INDEXES, 
 		
 		ToMain_RQ_GUESS_MNEMONICS_LANG,	
+		ToMain_RQ_VALIDATE_MNEMONICS,
 		
 		ToMain_RQ_GET_OPTIONS, ToMain_RQ_SAVE_OPTIONS, ToMain_RQ_RESET_OPTIONS, ToMain_RQ_UPDATE_OPTIONS,
 		ToMain_RQ_GET_FORTUNE_COOKIE,	
@@ -1519,6 +1520,16 @@ class ElectronMain {
 
 			return lang;
 		}); // "ToMain:Request/guess_mnemonics_lang" event handler		
+
+		// ================= ToMain_RQ_VALIDATE_MNEMONICS ==================
+		// called like this by Renderer: await window.ipcMain.ValidateMnemonics( data )
+		// { valid: true } or { valid: false, reason, word, position } (Bip39Utils.ValidateMnemonics)
+		// NB: 'word' is a part of a secret: displayed by the Renderer, never logged
+		ipcMain.handle( ToMain_RQ_VALIDATE_MNEMONICS, async (event, data) => {
+			pretty_func_header_log( "[Electron]", ToMain_RQ_VALIDATE_MNEMONICS );
+			const { mnemonics, lang } = data;
+			return Bip39Utils.ValidateMnemonics( mnemonics, lang );
+		}); // "ToMain:Request/validate_mnemonics" event handler
 		
 		// =================== ToMain_RQ_CHECK_MNEMONICS ====================
 		// called like this by Renderer: await window.ipcMain.CheckMnemonics(data)

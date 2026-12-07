@@ -283,9 +283,15 @@ class SecretPhraseTranslatorDialog {
 			paste_lang = await window.ipcMain.GuessMnemonicsLang( data );
 			
 			// console.log("   paste_lang: " + paste_lang);
-			if ( paste_lang == '' ) return;
+			// NB: up to 0.5.36 a phrase of no language selected the last language tried (BN)
+			if ( paste_lang == '' ) {
+				let error_msg = "*Error*: Secret phrase in no supported language";
+				HtmlUtils.SetElementValue( TRANSLATOR_DIALOG_ERROR_MSG_ID, error_msg );
+				return;
+			}
 		}
 		
+		HtmlUtils.SetElementValue( TRANSLATOR_DIALOG_ERROR_MSG_ID,         '' );
 		HtmlUtils.SetElementValue( TRANSLATOR_DIALOG_INPUT_ID,             paste_text );
 		HtmlUtils.SetElementValue( TRANSLATOR_DIALOG_INPUT_LANG_SELECT_ID, paste_lang );
 	} // async onPasteText()

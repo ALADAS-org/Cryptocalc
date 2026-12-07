@@ -38,5 +38,9 @@
   "wallet_explore_btn_id":       "Explorer...",
   
   "NOT_SAME_LANG_MSGID":         "*Erreur* Langues différentes dans la Seedphrase",
-  "INVALID_WORD_COUNT_MSGID" :   "*Erreur* Le nombre de mots de la Seedphrase est invalide"
+  "INVALID_WORD_COUNT_MSGID" :   "*Erreur* Le nombre de mots de la Seedphrase est invalide",
+  "SEEDPHRASE_UNKNOWN_WORD_MSGID":       "*Erreur* Le mot {position} de la Seedphrase n'est pas dans la liste : '{word}'",
+  "SEEDPHRASE_AMBIGUOUS_WORD_MSGID":     "*Erreur* Le mot {position} de la Seedphrase correspond à plusieurs mots, saisir ses accents : '{word}'",
+  "SEEDPHRASE_INDEX_OUT_OF_RANGE_MSGID": "*Erreur* Le mot {position} de la Seedphrase n'est pas un index de mot (0..2047) : '{word}'",
+  "SEEDPHRASE_CHECKSUM_MSGID":           "*Erreur* Checksum de la Seedphrase invalide (un mot est faux ou mal placé)"
 }

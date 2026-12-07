@@ -225,3 +225,46 @@ describe('CheckMnemonics relies on the same validation', () => {
     expect(wordIndexes(ABANDON_ABOUT, 'EN')).toEqual(ABANDON_ABOUT_INDEXES.split(' ').map(Number));
   });
 });
+
+// Plan 2.3: words looked up like in ValidateMnemonics; '' when no language matches
+// NB: up to 0.5.36 the accents were compared and the last language tried (BN) was returned
+describe('GuessMnemonicsLang (plan 2.3)', () => {
+  // Deterministic entropies (no flaky test): SHA256 of '<lang>-<i>', 128 bits
+  const GUESS_PHRASES_PER_LANG = 5;
+  const fixedEntropy = (lang, i) => crypto.createHash('sha256').update(`${lang}-${i}`).digest('hex').slice(0, 32);
+  // Traditional Chinese: a phrase whose characters are all in the Simplified Chinese wordlist
+  // is guessed 'SC' (first in SUPPORTED_LANGS): the main window validates in its own language first
+  const GUESSABLE_LANGS = SUPPORTED_LANGS.filter((lang) => lang !== 'TC');
+
+  test.each(GUESSABLE_LANGS)('%s: phrases with and without accents are guessed in their language', (lang) => {
+    for (let i = 0; i < GUESS_PHRASES_PER_LANG; i++) {
+      const phrase = Bip39Utils.EntropyToMnemonics(fixedEntropy(lang, i), lang);
+      expect({ i, lang: Bip39Utils.GuessMnemonicsLang(phrase) }).toEqual({ i, lang });
+      expect({ i, lang: Bip39Utils.GuessMnemonicsLang(removeAccents(phrase)) }).toEqual({ i, lang });
+    }
+  });
+
+  test('French phrase without its accents: FR (formerly BN)', () => {
+    const phrase = removeAccents(Bip39Utils.EntropyToMnemonics(fixedEntropy('FR-accents', 0), 'FR'));
+    expect(Bip39Utils.GuessMnemonicsLang(phrase)).toBe('FR');
+  });
+
+  test('Greek word ambiguous without its accents: still EL', () => {
+    const words = Bip39Utils.EntropyToMnemonics(OFFICIAL_VECTORS[0].entropy, 'EL').split(' ');
+    words[0] = GREEK_POTE.unaccented;
+    expect(Bip39Utils.GuessMnemonicsLang(words.join(' '))).toBe('EL');
+  });
+
+  test('no language matches: empty string (formerly BN)', () => {
+    expect(Bip39Utils.GuessMnemonicsLang(UNKNOWN_PHRASE)).toBe('');
+  });
+
+  test('word indexes belong to no language', () => {
+    expect(Bip39Utils.GuessMnemonicsLang(ABANDON_ABOUT_INDEXES)).toBe('');
+  });
+
+  test('no phrase: empty string', () => {
+    expect(Bip39Utils.GuessMnemonicsLang('')).toBe('');
+    expect(Bip39Utils.GuessMnemonicsLang(undefined)).toBe('');
+  });
+});

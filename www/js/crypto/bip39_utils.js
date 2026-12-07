@@ -815,34 +815,26 @@ class Bip39Utils {
 		return mnemonic;
 	} // Bip39Utils.GetMnemonicFromWordIndex()
 	
+	// First language (SUPPORTED_LANGS order) whose wordlist contains every word, '' if none
+	//  - a word is looked up like in ValidateMnemonics (LookupWordIndex): exact, else without its accents
+	//  - a word which only matches without accents several words (AMBIGUOUS_WORD) still belongs to the language
+	//  - a word index (decimal number) belongs to no language
+	// NB: up to 0.5.36 the accents were compared and the last language tried (BN) was returned when
+	//     no language matched: a French phrase pasted without its accents was 'not the same language'
 	static GuessMnemonicsLang( mnemonics ) {
 		pretty_log(">> Bip39Utils.GuessMnemonicsLang", "" );
-		let lang         = "EN";
-		let words        = mnemonics.split(' ');
-		let current_lang = "";
-		
+		if ( typeof mnemonics !== 'string' || mnemonics === '' )  return '';
+		let words = mnemonics.split(' ');
+		const isWordOf = ( word, lang ) => {
+			if ( WORD_INDEX_REGEX.test( word ) )  return false;
+			let lookup = Bip39Utils.LookupWordIndex( word, lang );
+			return ( lookup.index != undefined  ||  lookup.reason == MNEMONICS_ERROR.AMBIGUOUS_WORD );
+		}; // isWordOf()
 		for ( let i=0; i < SUPPORTED_LANGS.length; i++ ) {
-			current_lang = SUPPORTED_LANGS[i];
-			// console.log("   Check if 'mnemonics' is: " + current_lang);
-			let LANG_WORDLIST = Bip39Utils.GetBIP39Dictionary( current_lang );
-			// console.log("   LANG_WORDLIST.length: " + LANG_WORDLIST.length);
-			
-			let found_word_count = 0;
-			for ( let j=0; j < words.length; j++ ) {
-				let current_word = words[j];
-
-				let word_index = LANG_WORDLIST.indexOf( current_word );
-				if ( word_index != -1 )  {
-					found_word_count++;
-					// console.log("   current_word[" + j + "]: " + current_word  );
-				    // console.log("   found_word_count: " + found_word_count );
-				}
-			}
-			if ( found_word_count == words.length ) {
-				return current_lang;
-			}
-		} 	
-		return current_lang;
+			let lang = SUPPORTED_LANGS[i];
+			if ( words.every( (word) => isWordOf( word, lang ) ) )  return lang;
+		}
+		return '';
 	} // Bip39Utils.GuessMnemonicsLang()
 	
 	// true if the phrase is valid (words, word count, checksum) and has 'word_count' words (if given)

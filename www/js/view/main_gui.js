@@ -3127,8 +3127,6 @@ class MainGUI {
 		let current_words = current_mnemonics.split(' ');
 		trace2Main("   current_mnemonics(w: " + current_words.length + "): " + redactSecret( current_mnemonics ));
 
-        let paste_lang ="";
-		
 		if ( paste_words.length != this.wallet_info.getAttribute(WORD_COUNT) ) {	
 			trace2Main(  "   *KO*: paste_words:" + paste_words.length
 			         + "  !=  expected_words:" + this.wallet_info.getAttribute(WORD_COUNT) );
@@ -3140,38 +3138,34 @@ class MainGUI {
 			trace2Main(  "   OK: paste_words:" + paste_words.length
 			         + "  ==  expected_words:" + this.wallet_info.getAttribute(WORD_COUNT) );
 			
-			// HtmlUtils.SetElementValue( MNEMONICS_ID, paste_data );
-			
-			// 1. Must check if 'Mnemonics' is in current 'lang' chosen by user
+			// 1. Validation of the phrase in the current 'lang' chosen by user, before any computation
+			// NB: up to 0.5.36 an invalid phrase (unknown word, checksum...) was ignored without a message
 			let current_lang = HtmlUtils.GetElementValue( LANG_SELECT_ID ); 
 			trace2Main("  current_lang: " + current_lang);
 			
 			let mnemonics = paste_data;
-			let data = { mnemonics };	
-			let paste_lang = await window.ipcMain.GuessMnemonicsLang( data );
-			trace2Main("  paste_lang: " + paste_lang);
+			let lang      = current_lang;
+			let validation = await window.ipcMain.ValidateMnemonics( { mnemonics, lang } );
+			if ( ! validation.valid ) {
+				// NB: 'validation.word' is a part of a secret: displayed in the status bar, never traced
+				trace2Main(  "   *KO*: invalid secret phrase: " + validation.reason
+				           + ( ( validation.position != undefined ) ? " at word " + validation.position : "" ) );
 
-			if ( paste_lang	!= current_lang ) { 
-				trace2Main(  "  *KO* paste_lang:" + paste_lang 
-				         + " !=  current_lang:" + current_lang);
-				await this.displayMessageInStatusbar( NOT_SAME_LANG_MSGID );
+				// NB: an unknown word may come from a phrase of another language (NOT_SAME_LANG_MSGID)
+				let invalid_msg = await GuiUtils.GetInvalidMnemonicsMsg( mnemonics, validation );
+				await this.displayMessageInStatusbar( invalid_msg.msg_id, invalid_msg.args );
 				return;
 			}
-			
-			trace2Main(  "   OK: paste_lang:" + paste_lang 
-				         + " ==  current_lang:" + current_lang);
+			trace2Main("   OK: valid secret phrase in current_lang: " + current_lang);
 			
 			// 2. Compute 'Entropy' from 'Mnemonics'
-			let lang = current_lang;
-			mnemonics = paste_data;
-            data = { mnemonics, lang };			
+			let data = { mnemonics, lang };
 			let entropy_info = undefined;
 			try {
 				entropy_info = await window.ipcMain.MnemonicsToEntropyInfo( data );
 			}
 			catch ( error ) {
-				// Invalid phrase (unknown word, checksum...): ignored instead of giving a wrong
-				// entropy (plan 2.2); one message per reason in plan 2.3
+				// NB: not expected after the validation above
 				trace2Main("   *KO*: invalid secret phrase");
 				return;
 			}
@@ -3654,9 +3648,12 @@ class MainGUI {
 		await this.updateFieldsVisibility();
 	} // setEntropySourceIsUserInput()
 	
-	async displayMessageInStatusbar( msg_id ) {
+	// 'args' (optional): values of the '{name}' fields of the message (e.g. { word, position })
+	// NB: the message may contain a part of a secret (e.g. the wrong word of a pasted phrase): never trace it
+	async displayMessageInStatusbar( msg_id, args ) {
 		if ( msg_id != undefined ) {
 			let	msg = await window.ipcMain.GetLocalizedMsg(msg_id);
+			msg = GuiUtils.FormatMessage( msg, args );
 			HtmlUtils.SetElementValue( "SB_item_message_id", msg );
 		}	
 	} // displayMessageInStatusbar()

@@ -79,4 +79,23 @@ class GuiUtils {
 		
 		iziToast.question( options );
 	} // GuiUtils.ShowQuestionDialog()
+
+	// 'msg' with its '{name}' fields replaced by the values of 'args' (e.g. { word, position })
+	static FormatMessage( msg, args ) {
+		if ( args == undefined )  return msg;
+		return msg.replace( /\{(\w+)\}/g, (field, name) => ( args[name] != undefined ) ? String( args[name] ) : field );
+	} // GuiUtils.FormatMessage()
+
+	// Message of an invalid secret phrase: { msg_id, args } (plan 2.3)
+	//  - 'validation': result of window.ipcMain.ValidateMnemonics() ({ valid: false, reason, word, position })
+	//  - an unknown word in a phrase of another language gives NOT_SAME_LANG_MSGID
+	// NB: 'args.word' is a part of a secret: display it, never trace it
+	static async GetInvalidMnemonicsMsg( mnemonics, validation ) {
+		if ( validation.reason == MNEMONICS_ERROR_REASON.UNKNOWN_WORD ) {
+			let paste_lang = await window.ipcMain.GuessMnemonicsLang( { mnemonics } );
+			if ( paste_lang != '' )  return { msg_id: NOT_SAME_LANG_MSGID, args: {} };
+		}
+		return { msg_id: MNEMONICS_ERROR_MSGIDS[validation.reason],
+		         args:   { word: validation.word, position: validation.position } };
+	} // GuiUtils.GetInvalidMnemonicsMsg()
 } // GuiUtils class

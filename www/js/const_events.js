@@ -69,6 +69,7 @@ const ToMain_RQ_MNEMONIC_TO_WORD_INDEX            = "ToMain:Request/mnemonic_to_
 const ToMain_RQ_MNEMONICS_TO_WORD_INDEXES         = "ToMain:Request/mnemonics_to_word_indexes";
 
 const ToMain_RQ_GUESS_MNEMONICS_LANG              = "ToMain:Request/guess_mnemonics_lang";
+const ToMain_RQ_VALIDATE_MNEMONICS                = "ToMain:Request/validate_mnemonics";
 
 const ToMain_RQ_BIP85_DERIVE_BIP39                = "ToMain:Request/bip85_derive_bip39";
 
@@ -206,6 +207,7 @@ if ( typeof exports === 'object' ) {
 	exports.ToMain_RQ_MNEMONICS_TO_WORD_INDEXES         = ToMain_RQ_MNEMONICS_TO_WORD_INDEXES
 	
 	exports.ToMain_RQ_GUESS_MNEMONICS_LANG              = ToMain_RQ_GUESS_MNEMONICS_LANG
+	exports.ToMain_RQ_VALIDATE_MNEMONICS                = ToMain_RQ_VALIDATE_MNEMONICS
 	
 	exports.ToMain_RQ_GET_FORTUNE_COOKIE                = ToMain_RQ_GET_FORTUNE_COOKIE
 	

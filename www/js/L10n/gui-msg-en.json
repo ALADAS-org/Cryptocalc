@@ -38,5 +38,9 @@
   "wallet_explore_btn_id":       "Explore...",
   
   "NOT_SAME_LANG_MSGID":         "*Error* Not same Language in Seedphrase",
-  "INVALID_WORD_COUNT_MSGID" :   "*Error* Number of words in Seedphrase is invalid"
+  "INVALID_WORD_COUNT_MSGID" :   "*Error* Number of words in Seedphrase is invalid",
+  "SEEDPHRASE_UNKNOWN_WORD_MSGID":       "*Error* Seedphrase word {position} is not in the wordlist: '{word}'",
+  "SEEDPHRASE_AMBIGUOUS_WORD_MSGID":     "*Error* Seedphrase word {position} matches several words, type its accents: '{word}'",
+  "SEEDPHRASE_INDEX_OUT_OF_RANGE_MSGID": "*Error* Seedphrase word {position} is not a word index (0..2047): '{word}'",
+  "SEEDPHRASE_CHECKSUM_MSGID":           "*Error* Invalid Seedphrase checksum (a word is wrong or misplaced)"
 }

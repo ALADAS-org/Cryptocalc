@@ -12,6 +12,10 @@
  *   - HtmlUtils is a minimal fake backed by those elements
  *   - window.ipcMain.Bip85DeriveBip39 calls the REAL Bip85Utils
  *     (same code as the Main process IPC handler in electron_main.js)
+ *   - window.ipcMain.ValidateMnemonics, GuessMnemonicsLang and
+ *     MnemonicsToEntropyInfo call the REAL Bip39Utils (plan 2.3)
+ *   - window.ipcMain.GetLocalizedMsg reads the REAL 'gui-msg-en.json'
+ *   - window.ipcMain.logToMain (used by trace2Main) records the traces ('traces')
  *   - any other unknown global resolves to an inert "stub" proxy
  *
  * A NEW sandbox (fresh Singleton) is created for each call: no shared state
@@ -24,13 +28,16 @@ const fs   = require('fs');
 const path = require('path');
 
 const { Bip85Utils } = require('@crypto/bip85_utils.js');
+const { Bip39Utils } = require('@crypto/bip39_utils.js');
 
 const WWW_JS_DIR = path.join(__dirname, '../../../../../www/js');
+const GUI_MSG_EN = path.join(WWW_JS_DIR, 'L10n/gui-msg-en.json');
 
 const SOURCE_FILES = [
   path.join(WWW_JS_DIR, 'crypto/const_wallet.js'), // BIP39 sizes (loaded before main_gui.js in index.html)
   path.join(WWW_JS_DIR, 'const_keywords.js'),
   path.join(WWW_JS_DIR, 'view/const_gui.js'),
+  path.join(WWW_JS_DIR, 'view/gui_utils.js'),
   path.join(WWW_JS_DIR, 'view/main_gui.js'),
 ];
 
@@ -79,6 +86,15 @@ const createMainGuiSandbox = () => {
     derive_calls.push({ entropy, bip85_index, bip85_entropy_size });
     return Bip85Utils.This.deriveToBip85Infos(entropy, bip85_index, bip85_entropy_size);
   };
+  // Same code as the Main process IPC handlers in electron_main.js
+  ipcMain.ValidateMnemonics      = async ({ mnemonics, lang }) => Bip39Utils.ValidateMnemonics(mnemonics, lang);
+  ipcMain.GuessMnemonicsLang     = async ({ mnemonics }) => Bip39Utils.GuessMnemonicsLang(mnemonics);
+  ipcMain.MnemonicsToEntropyInfo = async ({ mnemonics, lang }) => Bip39Utils.MnemonicsToEntropyInfo(mnemonics, lang);
+  const gui_msg_en = JSON.parse(fs.readFileSync(GUI_MSG_EN, 'utf8'));
+  ipcMain.GetLocalizedMsg        = async (msg_id) => (gui_msg_en[msg_id] !== undefined) ? gui_msg_en[msg_id] : msg_id;
+
+  const traces = [];
+  ipcMain.logToMain = (msg) => { traces.push(String(msg)); };
 
   const scope = {
     // NB: 'undefined', NaN... must be explicit: the 'with' proxy would otherwise turn them into stubs
@@ -115,7 +131,7 @@ const createMainGuiSandbox = () => {
   scope.__out = out;
   const code = 'with (__scope) {\n'
              + SOURCE_FILES.map(loadSource).join('\n;\n')
-             + '\n__out.MainGUI = MainGUI;\n}';
+             + '\n__out.MainGUI = MainGUI;\n__out.GuiUtils = GuiUtils;\n}';
   vm.runInNewContext(code, { __scope: scope_proxy }, { filename: 'main_gui_sandbox.js' });
 
   const gui = out.MainGUI.This;
@@ -145,7 +161,8 @@ const createMainGuiSandbox = () => {
   el(scope.BIP85_ENTROPY_SIZE_ID).value = '256';
 
   return {
-    gui, scope, el, attributes, derive_calls, address_calls, ipcMain,
+    gui, scope, el, attributes, derive_calls, address_calls, ipcMain, traces,
+    GuiUtils: out.GuiUtils,
     K: scope, // constants (e.g. K.ENTROPY_ID, K.BIP85_INIT_ENTROPY)
     entropy:         () => el(scope.ENTROPY_ID).value,
     initialEntropy:  () => el(scope.BIP85_INIT_ENTROPY_ID).value,
