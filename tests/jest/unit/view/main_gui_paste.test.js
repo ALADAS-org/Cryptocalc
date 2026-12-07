@@ -14,6 +14,9 @@
  * Up to 0.5.36 an invalid phrase was ignored without any message, and a phrase
  * typed without its accents was rejected as "not the same language".
  *
+ * The message of an invalid phrase (GuiUtils.GetInvalidMnemonicsMsg) is shared
+ * with the error dialog of the Entropy Converter.
+ *
  * The REAL 'main_gui.js' is loaded in a 'vm' sandbox (helpers/main_gui_sandbox.js),
  * the IPC calls use the REAL Bip39Utils and the REAL 'gui-msg-en.json'.
  * A new sandbox is created in each test (no shared state, no 'beforeAll').
@@ -256,7 +259,7 @@ describe('Status bar messages of an invalid phrase', () => {
 });
 
 // ============================================================================
-// GuiUtils: message of an invalid phrase
+// GuiUtils: shared with the Entropy Converter (error dialog)
 // ============================================================================
 
 describe('GuiUtils - message of an invalid phrase', () => {

@@ -169,6 +169,7 @@ https://raw.githubusercontent.com/aladas-org/cryptocalc/master/tests/jest/unit/u
 https://raw.githubusercontent.com/aladas-org/cryptocalc/master/tests/jest/unit/utils/redact_secret.test.js
 https://raw.githubusercontent.com/aladas-org/cryptocalc/master/tests/jest/unit/utils/skribi.test.js
 https://raw.githubusercontent.com/aladas-org/cryptocalc/master/tests/jest/unit/utils/string_utils.test.js
+https://raw.githubusercontent.com/aladas-org/cryptocalc/master/tests/jest/unit/view/dialog_constants_defined.test.js
 https://raw.githubusercontent.com/aladas-org/cryptocalc/master/tests/jest/unit/view/helpers/main_gui_sandbox.js
 https://raw.githubusercontent.com/aladas-org/cryptocalc/master/tests/jest/unit/view/main_gui_bip85.test.js
 https://raw.githubusercontent.com/aladas-org/cryptocalc/master/tests/jest/unit/view/main_gui_method_refs.test.js

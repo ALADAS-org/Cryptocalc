@@ -207,6 +207,14 @@ class EntropyConverterDialog {
 									  });
 
 								this_obj.addEventHandler
+									( ECONVERTER_SECRET_PHRASE_INPUT_ID, 'paste',
+									  async ( evt ) => {
+									    if ( this_obj.allow_cb ) {
+											 await EntropyConverterDialog.This.onSecretPhrasePaste( evt );
+										 }
+									  });
+
+								this_obj.addEventHandler
 									( ECONVERTER_SECRET_PHRASE_INPUT_ID, 'wheel', 
 									  async ( evt ) => { 
 									    if ( this_obj.allow_cb ) {
@@ -880,24 +888,6 @@ class EntropyConverterDialog {
 		}
 	} // async onChangeInputField()	
 	
-	async updateTranslatedMnemonics( entropy, output_lang ) {
-		let log_msg = ">> " + _CYAN_ + "EntropyConverterDialog.updateTranslatedMnemonics" + _END_;
-		window.ipcMain.logToMain(log_msg);
-
-        let lang = output_lang;
-		let data = { entropy, lang };
-		let mnemonics = await window.ipcMain.EntropyToMnemonics( data );
-		
-		let translated_secret_phrase = mnemonics; 
-		if ( output_lang == 'JP' ) {
-			translated_secret_phrase = translated_secret_phrase.replaceAll(' ', '\u3000');
-		}
-		
-		// console.log("   translated_secret_phrase: " + translated_secret_phrase);		
-
-		HtmlUtils.SetElementValue( ECONVERTER_DIALOG_TRANSLATED_ID, translated_secret_phrase );
-    } // async updateTranslatedMnemonics()
-	
 	getWordIndexFromEvent( evt ) { 
 		let evt_X = evt.offsetX;
 		let evt_Y = evt.offsetY;
@@ -1390,48 +1380,33 @@ class EntropyConverterDialog {
 		return this.displayed;
 	} // isDisplayed()	
 	
-	async onPasteText( evt ) {
-	    evt.preventDefault();
-        let paste_text = (evt.clipboardData || window.clipboardData).getData("text");
+	// The pasted text is a whole phrase, validated (plan 2.3), never a part of the phrase:
+	//  - valid: it replaces the whole phrase and the other fields are computed (as 'change')
+	//  - invalid (e.g. a single word): error dialog with the reason; the phrase and the other
+	//    fields keep their previous values
+	// NB: the wrong word is displayed in the dialog, never traced
+	async onSecretPhrasePaste( evt ) {
+		evt.preventDefault();
+		trace2Main( pretty_func_header_format( "EntropyConverterDialog.onSecretPhrasePaste" ) );
+		let paste_text = (evt.clipboardData || window.clipboardData).getData("text");
+		// NB: words separated by any spaces (e.g. U+3000 in Japanese), as in MnemonicsToEntropyInfoCustom
+		let mnemonics  = paste_text.trim().split(/\s+/).join(' ');
+		let lang       = HtmlUtils.GetElementValue( ECONVERTER_LANG_SELECT_ID );
 
-		let words = paste_text.split(' ');
-		if ( ! BIP39_WORD_COUNTS.includes( words.length ) ) { // BIP39_WORD_COUNTS: const_wallet.js
-			let error_msg = "*Error*: Invalid mnemonics count: " + words.length;
-			HtmlUtils.SetElementValue( ECONVERTER_DIALOG_ERROR_MSG_ID, error_msg );
+		let validation = await window.ipcMain.ValidateMnemonics( { mnemonics, lang } );
+		if ( ! validation.valid ) {
+			trace2Main(  "   *KO*: invalid secret phrase: " + validation.reason
+			           + ( ( validation.position != undefined ) ? " at word " + validation.position : "" ) );
+			let invalid_msg = await GuiUtils.GetInvalidMnemonicsMsg( mnemonics, validation );
+			let msg = await window.ipcMain.GetLocalizedMsg( invalid_msg.msg_id );
+			GuiUtils.ShowErrorDialog( GuiUtils.FormatMessage( msg, invalid_msg.args ) );
 			return;
 		}
-		
-		// ----------Special case: 'Word Indexes' ----------
-		let is_word_indexes_list = true;
-		for ( let i=0; i< words.length; i++ ) {
-			let current_word = words[i];
-			if (! stringIsNumber( current_word ) ) {
-				is_word_indexes_list = false;
-				break;
-			}
-		}
-		// ----------Special case: 'Word Indexes'
-		
-		let mnemonics  = "";
-		let paste_lang = "";
-		let data       = {};
-		
-		if ( is_word_indexes_list ) {
-			paste_lang = WORDLIST_WORD_INDEXES;
-		}
-		else {	
-			mnemonics = paste_text;
-			data      = { mnemonics };	
-			paste_lang = await window.ipcMain.GuessMnemonicsLang( data );
-			
-			// console.log("   paste_lang: " + paste_lang);
-			if ( paste_lang == '' ) return;
-		}
-		
-		HtmlUtils.SetElementValue( ECONVERTER_DIALOG_INPUT_ID,             paste_text );
-		HtmlUtils.SetElementValue( ECONVERTER_DIALOG_INPUT_LANG_SELECT_ID, paste_lang );
-	} // async onPasteText()
-	
+
+		HtmlUtils.SetElementValue( ECONVERTER_SECRET_PHRASE_INPUT_ID, paste_text.trim() );
+		await this.onChangeInputField( ECONVERTER_SECRET_PHRASE_INPUT_ID );
+	} // async onSecretPhrasePaste()
+
 	onCopyField( elt_id ) {
 		let log_msg = ">> " + _CYAN_ + "EntropyConverterDialog.onCopyField" + _END_;
 		window.ipcMain.logToMain(log_msg);

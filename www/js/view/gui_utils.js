@@ -80,6 +80,10 @@ class GuiUtils {
 		iziToast.question( options );
 	} // GuiUtils.ShowQuestionDialog()
 
+	static ShowErrorDialog( msg ) {
+		GuiUtils.ShowQuestionDialog( msg, { "CloseButtonLabel": "OK", "BackgroundColor": ERROR_DIALOG_BG_COLOR } );
+	} // GuiUtils.ShowErrorDialog()
+
 	// 'msg' with its '{name}' fields replaced by the values of 'args' (e.g. { word, position })
 	static FormatMessage( msg, args ) {
 		if ( args == undefined )  return msg;

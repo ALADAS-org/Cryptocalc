@@ -225,6 +225,8 @@ const RIGHT_BTNBAR_ITEM_ID                = "right_BtnBar_item_id";
 
 const SB_MSG_ID                           = "SB_item_message_id";
 
+const ERROR_DIALOG_BG_COLOR               = "#FFCCCB"; // GuiUtils.ShowErrorDialog()
+
 const WITH_FOCUS_CSS_CLASS                = "WithFocus";
 const WITHOUT_FOCUS_CSS_CLASS             = "WithoutFocus";
 
@@ -251,6 +253,7 @@ const MNEMONICS_ERROR_REASON = Object.freeze({
 });
 
 // Status bar message of each reason; '{word}' and '{position}' are replaced in the message
+// NB: also the message of the error dialog of the Entropy Converter
 const MNEMONICS_ERROR_MSGIDS = Object.freeze({
 	[MNEMONICS_ERROR_REASON.WORD_COUNT]:         INVALID_WORD_COUNT_MSGID,
 	[MNEMONICS_ERROR_REASON.UNKNOWN_WORD]:       SEEDPHRASE_UNKNOWN_WORD_MSGID,

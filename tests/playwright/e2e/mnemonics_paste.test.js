@@ -7,6 +7,10 @@
  *     message of the reason (with the wrong word and its position), the
  *     entropy is unchanged
  *   - a French phrase pasted without its accents is accepted in French
+ *   - Tools / Entropy Converter: the pasted text is a whole phrase (never a part
+ *     of the phrase), validated; if it is invalid (e.g. a single word), an error
+ *     dialog (iziToast) gives the reason and the phrase and the other fields keep
+ *     their previous values
  *
  * Up to 0.5.36 an invalid phrase was ignored without any message, and a phrase
  * without its accents was rejected as "not the same language".
@@ -23,7 +27,7 @@ const bip39 = require('bip39');
 const { test, expect, waitForAppReady } = require('../setup.js');
 const { ENTROPY } = require('./helpers/bip39_references.js');
 const { IDS, readValue, pasteInField, selectWordCount, selectSecretPhraseLang, pasteEntropy,
-        POLL_TIMEOUT } = require('./helpers/gui_actions.js');
+        clickMenuItem, localizedLabelRegex, POLL_TIMEOUT, UI_DELAY } = require('./helpers/gui_actions.js');
 
 const L10N_DIR   = path.join(__dirname, '../../../www/js/L10n');
 const STATUS_BAR = '#SB_item_message_id';
@@ -34,6 +38,23 @@ const UNKNOWN_WORD  = 'abuot';
 const ABANDON_ZOO   = 'abandon '.repeat(11) + 'zoo';            // wrong checksum
 const UNKNOWN_PHRASE = 'abandon '.repeat(11) + UNKNOWN_WORD;    // 12th word unknown in every language
 const ABANDON_ABOUT_ENTROPY = '0'.repeat(32);
+
+const CONVERTER = {
+  HEX:           '#econverter_hexadecimal_input_id',
+  SECRET_PHRASE: 'econverter_secret_phrase_input_id',
+};
+const ERROR_DIALOG = { MESSAGE: '.iziToast-message', OK: '.iziToast-buttons button' };
+
+// Pastes 'text' in the field 'id': all its text selected, or the caret in the middle ('inside')
+const pasteOverField = (page, id, text, inside = false) => page.evaluate(({ id, text, inside }) => {
+  const field = document.getElementById(id);
+  field.focus();
+  if (inside) field.setSelectionRange(field.value.length / 2, field.value.length / 2);
+  else        field.select();
+  const clipboard = new DataTransfer();
+  clipboard.setData('text', text);
+  field.dispatchEvent(new ClipboardEvent('paste', { clipboardData: clipboard, bubbles: true, cancelable: true }));
+}, { id, text, inside });
 
 // Pastes 'text' in the phrase field until 'check' succeeds
 const pasteUntil = (page, text, check) => expect(async () => {
@@ -82,5 +103,36 @@ test.describe('Secret phrase pasted in the main window', () => {
 
     await pasteUntil(page, phrase, async () =>
       expect(await readValue(page, '#' + IDS.ENTROPY)).toBe(ENTROPY[WORDS]));
+  });
+
+  test('Entropy Converter: invalid phrase -> error dialog, previous values kept', async ({ page, electronApp }) => {
+    const hex    = ENTROPY[WORDS];
+    const phrase = bip39.entropyToMnemonic(hex);
+
+    await waitForAppReady(page);
+    expect(await clickMenuItem(electronApp, localizedLabelRegex('EntropyConverterTool'))).toBeTruthy();
+    await page.waitForTimeout(UI_DELAY);
+    await page.fill(CONVERTER.HEX, hex);
+    await expect.poll(() => readValue(page, '#' + CONVERTER.SECRET_PHRASE), { timeout: POLL_TIMEOUT }).toBe(phrase);
+
+    const invalid_cases = [
+      { text: ABANDON_ZOO,    message: localizedMessageRegex('SEEDPHRASE_CHECKSUM_MSGID') },
+      { text: UNKNOWN_PHRASE, message: localizedMessageRegex('SEEDPHRASE_UNKNOWN_WORD_MSGID', { word: UNKNOWN_WORD, position: WORDS }) },
+      // No partial paste: a single word pasted inside the phrase is a phrase of 1 word
+      { text: 'abandon',      message: localizedMessageRegex('INVALID_WORD_COUNT_MSGID'), inside: true },
+    ];
+    for (const { text, message, inside } of invalid_cases) {
+      await pasteOverField(page, CONVERTER.SECRET_PHRASE, text, inside);
+      await expect(page.locator(ERROR_DIALOG.MESSAGE)).toHaveText(message, { timeout: POLL_TIMEOUT });
+      await page.click(ERROR_DIALOG.OK);
+      await expect(page.locator(ERROR_DIALOG.MESSAGE)).toHaveCount(0, { timeout: POLL_TIMEOUT });
+      expect(await readValue(page, '#' + CONVERTER.SECRET_PHRASE)).toBe(phrase);
+      expect(await readValue(page, CONVERTER.HEX)).toBe(hex);
+    }
+
+    // Valid phrase: replaces the phrase, the hexadecimal entropy is computed
+    await pasteOverField(page, CONVERTER.SECRET_PHRASE, 'abandon '.repeat(11) + 'about');
+    await expect.poll(() => readValue(page, CONVERTER.HEX), { timeout: POLL_TIMEOUT }).toBe(ABANDON_ABOUT_ENTROPY);
+    await expect(page.locator(ERROR_DIALOG.MESSAGE)).toHaveCount(0);
   });
 });
