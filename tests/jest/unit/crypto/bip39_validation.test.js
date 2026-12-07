@@ -426,6 +426,14 @@ describe('Other surviving mutants (plan 2.8)', () => {
     expect(Bip39Utils.MnemonicsToEntropyInfoCustom(phrase, 'FR')[ENTROPY_HEX]).toBe('00200400801002004008010020040080');
   });
 
+  // 773 words of the Traditional Chinese wordlist are not in the Simplified Chinese one
+  test('GuessMnemonicsLang: phrase with Traditional Chinese only words', () => {
+    const simplified = new Set(Bip39Utils.GetBIP39Dictionary('SC'));
+    const words = Bip39Utils.GetBIP39Dictionary('TC').filter((word) => ! simplified.has(word)).slice(0, 12);
+    expect(words.length).toBe(12);
+    expect(Bip39Utils.GuessMnemonicsLang(words.join(' '))).toBe('TC');
+  });
+
   test('GetChecksumBitCountCustom: no word count = 12 words (4 bits)', () => {
     expect(Bip39Utils.GetChecksumBitCountCustom(undefined)).toBe(4);
   });

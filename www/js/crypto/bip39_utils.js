@@ -243,7 +243,6 @@ class Bip39Utils {
 		let LANG_WORDLIST        = Bip39Utils.GetBIP39Dictionary( lang );
 		let word_index           = 0;
 		let word                 = "";
-		let retrieved_word_count = 0;
 		// pretty_log( "b39.E2Mnk> entropy_bits.length", entropy_bits.length );
 		
 		for ( let i=0; i < entropy_bits.length; i+=11 ) {
@@ -254,14 +253,10 @@ class Bip39Utils {
 			//pretty_log( "b39.E2Mnk> word_index", word_index );
 			
 			word = LANG_WORDLIST[word_index];
-			// pretty_log( "b39.E2Mnk> word[" + retrieved_word_count + "]" , word );
 
 			let separator = ((i + 11) >= entropy_bits.length) ? "" : " ";
 			mnemonics += word + separator;
-			
-			retrieved_word_count++;
 		}
-		// pretty_log( "b39.E2Mnk> retrieved_word_count", retrieved_word_count );
 		// pretty_func_header_log( "<END> Bip39Utils.EntropyToMnemonics" );
 		
 		return mnemonics;
@@ -628,12 +623,8 @@ class Bip39Utils {
 		entropy_info[CHECKSUM] = received_checksum;
 		entropy_info[ENTROPY_HEX] = entropy_hex;
 		entropy_info["isValid"] = is_valid;
-		entropy_info["wordCount"] = word_count;
-		entropy_info["isStandard"] = (word_count >= 12 && word_count % 3 === 0);
-		entropy_info["checksumBitCount"] = checksum_bit_count;
-		entropy_info["expectedChecksum"] = expected_checksum;
-		entropy_info["fullBits"] = full_bits;
-		entropy_info["entropyBits"] = entropy_bits;
+		// NB: up to 0.5.36 6 more fields, read by no caller, among which the entropy in binary
+		//     ('fullBits', 'entropyBits'), sent to the Renderer for nothing (plan 2.8)
 		
 		return entropy_info;
 	} // Bip39Utils.MnemonicsToEntropyInfoCustom()
@@ -755,9 +746,7 @@ class Bip39Utils {
 		let checksum_bit_count = Bip39Utils.GetChecksumBitCount( word_count );
 		// console.log("   checksum_bit_count:         " + checksum_bit_count);
 	    
-		let checksum_bits = entropy_binary.substring( entropy_binary.length - checksum_bit_count );		
-		// console.log("   checksum_bits:              " + checksum_bits);
-		
+		// NB: the checksum bits are not read: the phrase is computed again from the entropy bits
 		let entropy_bits = entropy_binary.substring( 0, entropy_binary.length - checksum_bit_count );
 		
 		let entropy_hex  = binaryToHex( entropy_bits );

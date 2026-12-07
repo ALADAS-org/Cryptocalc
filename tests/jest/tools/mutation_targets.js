@@ -23,16 +23,13 @@ const MUTATION_TARGETS = {
     // Surviving mutants left on purpose (plan 2.8):
     //  - dead code, removed in plan 5.4: test_* functions, translate_ConvertLessThan12Mnemonics,
     //    pad, PrivateKeyToMnemonics and EntropySourceToMnemonics (only called by tests),
-    //    CheckMnemonics (its IPC channel is not exported), and the fields of
-    //    MnemonicsToEntropyInfoCustom read by no caller (wordCount, isStandard,
-    //    checksumBitCount, expectedChecksum, fullBits, entropyBits)
+    //    CheckMnemonics (its IPC channel is not exported)
     //  - equivalent mutants (same behavior):
     //    . 'lang = "EN"' when no language: GetBIP39Dictionary(undefined or unknown) is English,
     //      as are its 'case "EN"' and 'default'
     //    . initial values overwritten before any read ('let word = ""', 'let entropy_hex = ""',
     //      'let word_index = -1', 'let current_word = ""', 'word_indexes = []')
-    //    . values never read: 'retrieved_word_count' (EntropyToMnemonics), 'checksum_bits'
-    //      (WordIndexesToMnemonics)
+    //    . 'if (typeof exports === "object")' (hybrid export): always true under Node
     //    . "mnemonics === ''" (decodeMnemonics, GuessMnemonicsLang) and "if (!str)" (normalizeBip39):
     //      ''.split(' ') is one empty word, which gives the same result
     //    . 'entropy_hex == undefined' (EntropyToMnemonics): undefined fails just after
