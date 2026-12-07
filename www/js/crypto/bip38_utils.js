@@ -110,7 +110,9 @@ class Bip38Utils {
 			private_key = hexWithoutPrefix( private_key );
 			let private_key_buf = Buffer.from( private_key, 'hex' );
 			
-			let WIF_str = wif.encode( { version: 0x80, privateKey: private_key_buf, compressed: false } ); // for the testnet use: wif.encode(239, ...
+			// NB: compressed key (6PY...), as the displayed address; up to 0.5.36 uncompressed (6PR...):
+			//     the address of the decrypted key differed from the displayed one (plan 2.4)
+			let WIF_str = wif.encode( { version: 0x80, privateKey: private_key_buf, compressed: true } ); // for the testnet use: wif.encode(239, ...
 			// console.log("   WIF_str:             " + WIF_str);
 			
 			let decoded = wif.decode( WIF_str );

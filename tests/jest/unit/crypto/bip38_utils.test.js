@@ -165,6 +165,13 @@ describe('BIP38 Utilities', () => {
       expect(calledWithKey instanceof Uint8Array).toBe(true);
     });
 
+    // NB: false (uncompressed key, 6PR...) up to 0.5.36 (plan 2.4)
+    test('asks the bip38 library for a compressed key', async () => {
+      await Bip38Utils.This.encrypt(SPEC_PRIVATE_KEY, SPEC_PASSPHRASE, mockWindow);
+
+      expect(Bip38.encrypt.mock.calls[0][1]).toBe(true);
+    });
+
     test('forwards the passphrase to the bip38 library', async () => {
       await Bip38Utils.This.encrypt(SPEC_PRIVATE_KEY, SPEC_PASSPHRASE, mockWindow);
 

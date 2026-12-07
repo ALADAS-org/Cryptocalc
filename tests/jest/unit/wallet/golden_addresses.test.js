@@ -15,9 +15,9 @@
  *   - EntropyToMnemonics equals bip39.entropyToMnemonic (128 to 256 bits)
  *   - Sui, Terra and Horizen equal independent reference libraries (2.6)
  *   - every Simple Wallet is tagged 'Simple Wallet' (missing 'await' up to 0.5.34)
+ *   - the address of a BIP38-decrypted key is the displayed address (H3, fixed in 2.4)
  *   - known defects, documented with 'test.failing' until their fix:
  *       H2  HD Bitcoin 'abandon ... about' differs from the standard BIP44 address
- *       H3  the address of a BIP38-decrypted key differs from the displayed address
  * ============================================================================
  */
 const fs   = require('fs');
@@ -234,6 +234,15 @@ describe('Reference values (checked before being used by the known defects below
     const decrypted = Bip38.decrypt(encrypted, BIP38_PASSPHRASE, undefined, BIP38_TEST_SCRYPT);
     expect(decrypted.privateKey.toString('hex')).toBe(private_key);
   }, BIP38_TIMEOUT_MS);
+
+  // NB: 'test.failing' (H3) up to 0.5.36: the key was encrypted as uncompressed (6PR...)
+  test('H3: the address of the BIP38-decrypted key is the displayed address (2.4)', async () => {
+    const golden = GOLDEN['Simple Wallet | ' + BITCOIN + ' | 24 words | no passphrase'].expected;
+    Bip38Utils.This.scryptParams = BIP38_TEST_SCRYPT;
+    const encrypted = await Bip38Utils.This.encrypt(golden[PRIVATE_KEY], BIP38_PASSPHRASE, fakeWindow());
+    const decrypted = Bip38.decrypt(encrypted, BIP38_PASSPHRASE, undefined, BIP38_TEST_SCRYPT);
+    expect(p2pkhAddress(decrypted.privateKey, decrypted.compressed)).toBe(golden[ADDRESS]);
+  }, BIP38_TIMEOUT_MS);
 });
 
 // ==========================================================================
@@ -245,13 +254,5 @@ describe('Known defects (test.failing until fixed)', () => {
     const key = 'HD Wallet | ' + BITCOIN + ' | 12 words | no passphrase';
     expect(GOLDEN[key].expected[ADDRESS]).toBe(ABANDON_ABOUT_BIP44_BTC_ADDRESS);
   });
-
-  test.failing('H3: the address of the BIP38-decrypted key is the displayed address (2.4)', async () => {
-    const golden = GOLDEN['Simple Wallet | ' + BITCOIN + ' | 24 words | no passphrase'].expected;
-    Bip38Utils.This.scryptParams = BIP38_TEST_SCRYPT;
-    const encrypted = await Bip38Utils.This.encrypt(golden[PRIVATE_KEY], BIP38_PASSPHRASE, fakeWindow());
-    const decrypted = Bip38.decrypt(encrypted, BIP38_PASSPHRASE, undefined, BIP38_TEST_SCRYPT);
-    expect(p2pkhAddress(decrypted.privateKey, decrypted.compressed)).toBe(golden[ADDRESS]);
-  }, BIP38_TIMEOUT_MS);
 
 });
