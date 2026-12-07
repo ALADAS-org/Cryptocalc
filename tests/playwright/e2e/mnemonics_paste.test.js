@@ -7,6 +7,9 @@
  *     message of the reason (with the wrong word and its position), the
  *     entropy is unchanged
  *   - a French phrase pasted without its accents is accepted in French
+ *   - a phrase with several spaces, tabs or ideographic spaces is accepted (plan 2.5)
+ *   - Tools / Secret phrase Translator: an invalid word index gives the message of
+ *     its reason, not '**ERROR** in hex_utils.binaryToHex' (plan 2.5)
  *   - Tools / Entropy Converter: the pasted text is a whole phrase (never a part
  *     of the phrase), validated; if it is invalid (e.g. a single word), an error
  *     dialog (iziToast) gives the reason and the phrase and the other fields keep
@@ -134,5 +137,32 @@ test.describe('Secret phrase pasted in the main window', () => {
     await pasteOverField(page, CONVERTER.SECRET_PHRASE, 'abandon '.repeat(11) + 'about');
     await expect.poll(() => readValue(page, CONVERTER.HEX), { timeout: POLL_TIMEOUT }).toBe(ABANDON_ABOUT_ENTROPY);
     await expect(page.locator(ERROR_DIALOG.MESSAGE)).toHaveCount(0);
+  });
+
+  test('phrase with several spaces, tabs and ideographic spaces: accepted (plan 2.5)', async ({ page }) => {
+    const words  = bip39.entropyToMnemonic(ENTROPY[WORDS]).split(' ');
+    const spaced = '  ' + words.slice(0, 4).join('   ') + '\t' + words.slice(4, 8).join('\t') + '\u3000' + words.slice(8).join('\u3000') + ' ';
+
+    await waitForAppReady(page);
+    await selectWordCount(page, WORDS);
+    await selectSecretPhraseLang(page, 'EN');
+    await pasteEntropy(page, ABANDON_ABOUT_ENTROPY);
+
+    await pasteUntil(page, spaced, async () =>
+      expect(await readValue(page, '#' + IDS.ENTROPY)).toBe(ENTROPY[WORDS]));
+  });
+
+  test('Secret phrase Translator: word index over 2047 -> message of the reason (plan 2.5)', async ({ page, electronApp }) => {
+    const TRANSLATOR = { INPUT: 'translator_input_id', OUTPUT_LANG: '#translator_output_lang_select_id', ERROR: '#translator_error_msg_id' };
+    const INDEX_OUT_OF_RANGE = '9999';
+
+    await waitForAppReady(page);
+    expect(await clickMenuItem(electronApp, localizedLabelRegex('SecretPhraseTranslatorTool'))).toBeTruthy();
+    await page.waitForTimeout(UI_DELAY);
+    await pasteInField(page, TRANSLATOR.INPUT, '0 '.repeat(WORDS - 1) + INDEX_OUT_OF_RANGE);
+    await page.selectOption(TRANSLATOR.OUTPUT_LANG, 'FR');
+
+    await expect.poll(() => readValue(page, TRANSLATOR.ERROR), { timeout: POLL_TIMEOUT })
+      .toMatch(localizedMessageRegex('SEEDPHRASE_INDEX_OUT_OF_RANGE_MSGID', { word: INDEX_OUT_OF_RANGE, position: WORDS }));
   });
 });

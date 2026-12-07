@@ -84,6 +84,13 @@ class GuiUtils {
 		GuiUtils.ShowQuestionDialog( msg, { "CloseButtonLabel": "OK", "BackgroundColor": ERROR_DIALOG_BG_COLOR } );
 	} // GuiUtils.ShowErrorDialog()
 
+	// Words of a typed or pasted phrase separated by one space (plan 2.5): same rule as
+	// Bip39Utils.NormalizeMnemonics (the Renderer does not load bip39_utils.js)
+	static NormalizeMnemonics( mnemonics ) {
+		if ( typeof mnemonics !== 'string' )  return mnemonics;
+		return mnemonics.trim().split(/\s+/).join(' ');
+	} // GuiUtils.NormalizeMnemonics()
+
 	// 'msg' with its '{name}' fields replaced by the values of 'args' (e.g. { word, position })
 	static FormatMessage( msg, args ) {
 		if ( args == undefined )  return msg;

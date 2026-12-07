@@ -291,3 +291,29 @@ describe('GuiUtils - message of an invalid phrase', () => {
     expect(msg.msg_id).toBe(K.NOT_SAME_LANG_MSGID);
   });
 });
+
+// ============================================================================
+// Plan 2.5: spaces of the pasted phrase
+// ============================================================================
+
+describe('onMnemonicsPaste - spaces (plan 2.5)', () => {
+  const SPACED = [
+    '  ' + ABANDON_ABOUT.split(' ').join('   ') + ' ',
+    ABANDON_ABOUT.split(' ').join('\t'),
+    ABANDON_ABOUT.split(' ').join('　'),
+  ];
+
+  test.each(SPACED)('phrase %j: accepted, same entropy', async (phrase) => {
+    const sandbox = createPasteSandbox('EN');
+    await sandbox.paste(phrase);
+
+    expect(sandbox.update_calls).toEqual([ABANDON_ABOUT_ENTROPY]);
+    expect(sandbox.statusbar_calls).toEqual([]);
+  });
+
+  test.each([...SPACED, ' \t ', '', 'abandon', undefined])(
+    'GuiUtils.NormalizeMnemonics(%j) = Bip39Utils.NormalizeMnemonics (same rule in the Renderer)', (phrase) => {
+      const { GuiUtils } = createMainGuiSandbox();
+      expect(GuiUtils.NormalizeMnemonics(phrase)).toBe(Bip39Utils.NormalizeMnemonics(phrase));
+    });
+});

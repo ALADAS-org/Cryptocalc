@@ -139,11 +139,13 @@ class SecretPhraseTranslatorDialog {
 		let log_msg = ">> " + _CYAN_ + "SecretPhraseTranslatorDialog.onTranslateText" + _END_;
 		window.ipcMain.logToMain(log_msg);
 		
+		HtmlUtils.SetElementValue( TRANSLATOR_DIALOG_ERROR_MSG_ID, '' ); // previous error (plan 2.5)
 		let output_lang = HtmlUtils.GetElementValue( TRANSLATOR_DIALOG_OUTPUT_LANG_SELECT_ID );
 		// console.log("   output_lang: " + output_lang);
 		
 		let input_mnemonics = HtmlUtils.GetElementValue( TRANSLATOR_DIALOG_INPUT_ID ); 
-		input_mnemonics = input_mnemonics.trim();
+		// NB: up to 0.5.36 only trimmed: several spaces gave 'Invalid mnemonics count' (plan 2.5)
+		input_mnemonics = GuiUtils.NormalizeMnemonics( input_mnemonics );
 		
 		if ( input_mnemonics == '' ) {
 			let error_msg = "*Error*: Empty Input";
@@ -176,6 +178,14 @@ class SecretPhraseTranslatorDialog {
 
 		if ( input_lang == WORDLIST_WORD_INDEXES ) {
 			lang         = output_lang;	
+			// NB: up to 0.5.36 an invalid index gave '**ERROR** in hex_utils.binaryToHex' (plan 2.5)
+			let validation = await window.ipcMain.ValidateMnemonics( { mnemonics: input_mnemonics, lang } );
+			if ( ! validation.valid ) {
+				let invalid_msg = await GuiUtils.GetInvalidMnemonicsMsg( input_mnemonics, validation );
+				let error_msg   = await window.ipcMain.GetLocalizedMsg( invalid_msg.msg_id );
+				HtmlUtils.SetElementValue( TRANSLATOR_DIALOG_ERROR_MSG_ID, GuiUtils.FormatMessage( error_msg, invalid_msg.args ) );
+				return;
+			}
 			word_indexes = words;				
 			data = { word_indexes, lang };
 			translated_secret_phrase = await window.ipcMain.WordIndexesToMnemonics( data );
@@ -251,6 +261,7 @@ class SecretPhraseTranslatorDialog {
 	async onPasteText( evt ) {
 	    evt.preventDefault();
         let paste_text = (evt.clipboardData || window.clipboardData).getData("text");
+		paste_text = GuiUtils.NormalizeMnemonics( paste_text ); // plan 2.5
 
 		let words = paste_text.split(' ');
 		if ( ! BIP39_WORD_COUNTS.includes( words.length ) ) { // BIP39_WORD_COUNTS: const_wallet.js

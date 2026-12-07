@@ -468,3 +468,65 @@ describe('Other surviving mutants (plan 2.8)', () => {
     expect(Bip39Utils.EntropyToChecksumCustom('zz', 24)).toBe(firstBits(sha256Hex(Buffer.from([0])), BITS_PER_BYTE));
   });
 });
+
+// ============================================================================
+// Plan 2.5 - spaces of a typed or pasted phrase, errors of word indexes
+// ============================================================================
+describe('Spaces of a typed or pasted phrase (plan 2.5)', () => {
+  const ABANDON_ABOUT_WORDS = ABANDON_ABOUT.split(' ');
+  const SPACED_PHRASES = [
+    ['several spaces',            ABANDON_ABOUT_WORDS.join('   ')],
+    ['spaces at both ends',       '  ' + ABANDON_ABOUT + ' \t'],
+    ['tabs',                      ABANDON_ABOUT_WORDS.join('\t')],
+    ['line breaks',               ABANDON_ABOUT_WORDS.join('\r\n')],
+    ['ideographic spaces U+3000', ABANDON_ABOUT_WORDS.join('　')],
+  ];
+
+  test.each(SPACED_PHRASES)('%s: valid phrase, same entropy', (label, phrase) => {
+    expect(Bip39Utils.ValidateMnemonics(phrase, 'EN')).toEqual({ valid: true });
+    expect(Bip39Utils.MnemonicsToEntropyInfo(phrase, 'EN')[ENTROPY_HEX]).toBe(OFFICIAL_VECTORS[0].entropy);
+  });
+
+  test.each(SPACED_PHRASES)('%s: NormalizeMnemonics gives one space between words', (label, phrase) => {
+    expect(Bip39Utils.NormalizeMnemonics(phrase)).toBe(ABANDON_ABOUT);
+  });
+
+  // NB: phrase of the bip39 package (official reference), whose Japanese words are separated by U+3000
+  test('Japanese phrase separated by U+3000 (official reference): valid, same entropy', () => {
+    const phrase = bip39.entropyToMnemonic(OFFICIAL_VECTORS[1].entropy, bip39.wordlists.japanese);
+    expect(phrase).toContain('　');
+    expect(Bip39Utils.ValidateMnemonics(phrase, 'JP')).toEqual({ valid: true });
+    expect(Bip39Utils.MnemonicsToEntropyInfo(phrase, 'JP')[ENTROPY_HEX]).toBe(OFFICIAL_VECTORS[1].entropy);
+  });
+
+  test('GuessMnemonicsLang and GetWordIndexes ignore the extra spaces', () => {
+    const phrase = '  ' + ABANDON_ABOUT_WORDS.join('  ');
+    expect(Bip39Utils.GuessMnemonicsLang(phrase)).toBe('EN');
+    expect(Bip39Utils.GetWordIndexes(phrase)).toEqual(ABANDON_ABOUT_INDEXES.split(' '));
+  });
+
+  test('NormalizeMnemonics: not a string is returned as is, only spaces give an empty phrase', () => {
+    expect(Bip39Utils.NormalizeMnemonics(undefined)).toBeUndefined();
+    expect(Bip39Utils.NormalizeMnemonics(' \t　 ')).toBe('');
+    expect(Bip39Utils.ValidateMnemonics(' \t ', 'EN')).toEqual({ valid: false, reason: MNEMONICS_ERROR.WORD_COUNT });
+  });
+});
+
+describe('WordIndexesToMnemonics: invalid word index (plan 2.5)', () => {
+  // NB: up to 0.5.36 both gave '**ERROR** in hex_utils.binaryToHex'
+  test.each([
+    ['index over 2047',   String(WORDLIST_SIZE + 7951), MNEMONICS_ERROR.INDEX_OUT_OF_RANGE],
+    ['not a number',      'abc',                        MNEMONICS_ERROR.UNKNOWN_WORD],
+    ['negative number',   '-1',                         MNEMONICS_ERROR.UNKNOWN_WORD],
+  ])('%s: error with the reason and the position, never binaryToHex', (label, last_index, reason) => {
+    const word_indexes = [...Array(11).fill('0'), last_index];
+    const error = errorOf(() => Bip39Utils.WordIndexesToMnemonics(word_indexes, 'EN'));
+    expect({ reason: error.reason, position: error.position }).toEqual({ reason, position: 12 });
+    expect(error.message).not.toContain('binaryToHex');
+    expect(error.message).not.toContain(last_index);
+  });
+
+  test('valid indexes: the phrase', () => {
+    expect(Bip39Utils.WordIndexesToMnemonics(ABANDON_ABOUT_INDEXES.split(' '), 'EN')).toBe(ABANDON_ABOUT);
+  });
+});

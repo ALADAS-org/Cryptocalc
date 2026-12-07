@@ -3119,6 +3119,8 @@ class MainGUI {
 		evt.preventDefault();
 		
         let paste_data = (evt.clipboardData || evt.clipboardData).getData("text");
+		// NB: up to 0.5.36 several spaces, tabs or ideographic spaces gave 'Invalid word count' (plan 2.5)
+		paste_data = GuiUtils.NormalizeMnemonics( paste_data );
 		let paste_words = paste_data.split(' ');
 		
 		trace2Main("  paste_data(w: " + paste_words.length + "): " + redactSecret( paste_data ));

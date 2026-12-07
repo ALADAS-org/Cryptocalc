@@ -168,8 +168,17 @@ const getNormalizedWordIndexes = ( lang, wordlist ) => {
 	return NORMALIZED_WORD_INDEXES.get( lang );
 }; // getNormalizedWordIndexes()
 
+// Words of a typed or pasted phrase separated by one space (plan 2.5): spaces at both ends removed,
+// several spaces, tabs, line breaks and ideographic spaces (U+3000) replaced by one space
+// NB: up to 0.5.36 such a phrase was 'WORD_COUNT'
+const normalizeMnemonics = ( mnemonics ) => {
+	if ( typeof mnemonics !== 'string' )  return mnemonics;
+	return mnemonics.trim().split(/\s+/).join(' ');
+}; // normalizeMnemonics()
+
 // { entropy_hex, checksum } or { error: { reason, word, position } } (position: 1 for the first word)
 const decodeMnemonics = ( mnemonics, lang ) => {
+	mnemonics = normalizeMnemonics( mnemonics );
 	if ( typeof mnemonics !== 'string' || mnemonics === '' ) {
 		return { error: { reason: MNEMONICS_ERROR.WORD_COUNT } };
 	}
@@ -676,7 +685,7 @@ class Bip39Utils {
 		// console.log("   word_index_base: " + word_index_base);
 		// console.log("   Lang:            " + lang);
 		
-		let words = mnemonics.split(' ');
+		let words = normalizeMnemonics( mnemonics ).split(' ');
 		// console.log("Bip39.GetWordIdx   words: " + JSON.stringify(words));
 		// console.log("   words("+ words.length + "): " + words);
 
@@ -737,7 +746,15 @@ class Bip39Utils {
 		let entropy_binary = "";
 		for ( let i=0; i < word_indexes.length; i++ ) {
 			let current_word = word_indexes[i];
+			// NB: up to 0.5.36 an index which was not a number or over 2047 gave the error
+			//     '**ERROR** in hex_utils.binaryToHex' (plan 2.5)
+			if ( ! WORD_INDEX_REGEX.test( String( current_word ) ) ) {
+				throw invalidMnemonicsError( lang, MNEMONICS_ERROR.UNKNOWN_WORD, i + 1 );
+			}
 			let word_index = parseInt( current_word );
+			if ( word_index > 2047 ) {
+				throw invalidMnemonicsError( lang, MNEMONICS_ERROR.INDEX_OUT_OF_RANGE, i + 1 );
+			}
 			let word_index_binary = parseInt(word_index, 10).toString(2).padStart(11, "0");
 			entropy_binary += word_index_binary;
 		} // for each word in 'words'
@@ -819,6 +836,11 @@ class Bip39Utils {
 		return mnemonic;
 	} // Bip39Utils.GetMnemonicFromWordIndex()
 	
+	// See normalizeMnemonics() (plan 2.5)
+	static NormalizeMnemonics( mnemonics ) {
+		return normalizeMnemonics( mnemonics );
+	} // Bip39Utils.NormalizeMnemonics()
+
 	// First language (SUPPORTED_LANGS order) whose wordlist contains every word, '' if none
 	//  - a word is looked up like in ValidateMnemonics (LookupWordIndex): exact, else without its accents
 	//  - a word which only matches without accents several words (AMBIGUOUS_WORD) still belongs to the language
@@ -827,6 +849,7 @@ class Bip39Utils {
 	//     no language matched: a French phrase pasted without its accents was 'not the same language'
 	static GuessMnemonicsLang( mnemonics ) {
 		pretty_log(">> Bip39Utils.GuessMnemonicsLang", "" );
+		mnemonics = normalizeMnemonics( mnemonics );
 		if ( typeof mnemonics !== 'string' || mnemonics === '' )  return '';
 		let words = mnemonics.split(' ');
 		const isWordOf = ( word, lang ) => {
