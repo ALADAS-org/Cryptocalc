@@ -138,6 +138,7 @@ https://raw.githubusercontent.com/aladas-org/cryptocalc/master/tests/jest/smoke.
 https://raw.githubusercontent.com/aladas-org/cryptocalc/master/tests/jest/tools/generate_golden_addresses.js
 https://raw.githubusercontent.com/aladas-org/cryptocalc/master/tests/jest/tools/mutation_targets.js
 https://raw.githubusercontent.com/aladas-org/cryptocalc/master/tests/jest/tools/run_mutation.js
+https://raw.githubusercontent.com/aladas-org/cryptocalc/master/tests/jest/tools/stryker_trace_ignorer.js
 https://raw.githubusercontent.com/aladas-org/cryptocalc/master/tests/jest/unit/config/gitignore_secrets.test.js
 https://raw.githubusercontent.com/aladas-org/cryptocalc/master/tests/jest/unit/config/hashed_secrets_option.test.js
 https://raw.githubusercontent.com/aladas-org/cryptocalc/master/tests/jest/unit/config/install_electron_native.test.js

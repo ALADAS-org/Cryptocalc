@@ -13,11 +13,16 @@
  * Usage (Windows or Linux), from the project root:
  *     npm run test:mutation -- bip39_utils
  * Report: tests/coverage/mutation/<target>.html (not committed)
+ *
+ * - The traces are ignored (tests/jest/tools/stryker_trace_ignorer.js).
+ * - The run fails when the score is under the 'break' threshold of the target.
  * ============================================================================
  */
 'use strict';
 
+const path = require('path');
 const { MUTATION_TARGETS, MUTATION_TARGET_ENV } = require('./tests/jest/tools/mutation_targets.js');
+const { TRACE_IGNORER } = require('./tests/jest/tools/stryker_trace_ignorer.js');
 const DEFAULT_TARGET = 'bip39_utils';
 
 const target_name = process.env[MUTATION_TARGET_ENV] || DEFAULT_TARGET;
@@ -40,6 +45,9 @@ module.exports = {
   },
   coverageAnalysis: 'perTest',
   mutate:           target.mutate,
+  thresholds:       target.thresholds,
+  plugins:          ['@stryker-mutator/*', path.join(__dirname, 'tests/jest/tools/stryker_trace_ignorer.js')],
+  ignorers:         [TRACE_IGNORER],
   ignorePatterns:   ['.stryker-tmp', '_output', '_inno_setup', '_00_handovers',
                      'tests/coverage', 'tests/playwright', 'docs'],
   disableTypeChecks: false,
