@@ -196,6 +196,16 @@ const decodeMnemonics = ( mnemonics, lang ) => {
 	return { entropy_hex, checksum };
 }; // decodeMnemonics()
 
+// Error of an invalid secret phrase (plan 2.8): its reason (MNEMONICS_ERROR) and the position
+// of the word (1..n), never the word: Electron logs the errors of the IPC handlers
+const invalidMnemonicsError = ( lang, reason, position ) => {
+	let error = new Error(  "Invalid secret phrase (" + lang + "): " + reason
+	                      + ( ( position != undefined ) ? " at word " + position : "" ) );
+	error.reason   = reason;
+	error.position = position;
+	return error;
+}; // invalidMnemonicsError()
+
 class Bip39Utils {
     // NB: Validation test:
     //     entropy = "37297b2455dbaa522dea2cd9a0be34ab488c8f00e0ef7085d73137e2b84c94db"	
@@ -431,11 +441,7 @@ class Bip39Utils {
 		
 		let decoded = decodeMnemonics( mnemonics, lang );
 		if ( decoded.error != undefined ) {
-			let error = new Error(  "Invalid secret phrase (" + lang + "): " + decoded.error.reason
-			                      + ( ( decoded.error.position != undefined ) ? " at word " + decoded.error.position : "" ) );
-			error.reason   = decoded.error.reason;
-			error.position = decoded.error.position;
-			throw error;
+			throw invalidMnemonicsError( lang, decoded.error.reason, decoded.error.position );
 		}
 		
 		let entropy_info = {};
@@ -514,15 +520,16 @@ class Bip39Utils {
 		
 		let entropy_info = {};
 		
-		if ( mnemonics == undefined ) {
-			throw new Error("Mnemonics non défini");
-		}
-		
 		// Auto-détection de la langue si non fournie
 		if ( lang == undefined ) {
 			lang = Bip39Utils.GuessMnemonicsLang( mnemonics );
 		}
 		
+		// NB: up to 0.5.36 the errors were in French and an unknown word was in the message (plan 2.8)
+		if ( typeof mnemonics !== 'string' ) {
+			throw invalidMnemonicsError( lang, MNEMONICS_ERROR.WORD_COUNT );
+		}
+
 		pretty_log("Mnk2EinfC> mnemonics(" + lang + ")", redactSecret( mnemonics ));
 		
 		let LANG_WORDLIST = Bip39Utils.GetBIP39Dictionary( lang );
@@ -531,8 +538,9 @@ class Bip39Utils {
 		let words = mnemonics.trim().split(/\s+/);
 		let word_count = words.length;
 		
-		if ( word_count < 1 || word_count > 24 ) {
-			throw new Error("La phrase doit contenir entre 1 et 24 mots");
+		// NB: split() gives at least 1 word ("" for an empty phrase: unknown word)
+		if ( word_count > 24 ) {
+			throw invalidMnemonicsError( lang, MNEMONICS_ERROR.WORD_COUNT );
 		}
 		
 		// pretty_log("Mnk2EinfC> word_count", word_count);
@@ -552,12 +560,16 @@ class Bip39Utils {
 			
 			if ( stringIsNumber( current_word ) ) {				
 				word_index = parseInt( current_word );
+				// NB: up to 0.5.36 an index over 2047 gave a wrong entropy (plan 2.8)
+				if ( word_index > 2047 ) {
+					throw invalidMnemonicsError( lang, MNEMONICS_ERROR.INDEX_OUT_OF_RANGE, i + 1 );
+				}
 			}
 			else {		
 			    // word_index = LANG_WORDLIST.indexOf( current_word );
 				word_index = NORMALIZED_WORDLIST.indexOf( current_word );		
 				if ( word_index === -1 ) {
-					throw new Error(`Mot "${words[i]}" non trouvé dans la liste ${lang}`);
+					throw invalidMnemonicsError( lang, MNEMONICS_ERROR.UNKNOWN_WORD, i + 1 );
 				}
 			}					
 			let word_bits = word_index.toString(2).padStart(11, '0');
@@ -693,6 +705,10 @@ class Bip39Utils {
 			word_index = LANG_WORDLIST.indexOf( current_word );
 			if ( word_index == -1 ) {
 				word_index = NORMALIZED_WORDLIST.indexOf( normalized_word );
+			}
+			// NB: up to 0.5.36 an unknown word gave the index "-1" ("000000000-1" in binary) (plan 2.8)
+			if ( word_index == -1 ) {
+				throw invalidMnemonicsError( lang, MNEMONICS_ERROR.UNKNOWN_WORD, i + 1 );
 			}
 			// console.log("   word_index: " + word_index);
 			

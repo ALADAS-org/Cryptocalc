@@ -876,3 +876,115 @@ describe('BIP39 Utilities', () => {
   });
 
 }); // BIP39 Utilities
+
+// ============================================================================
+// Plan 2.8 - surviving mutants of bip39_utils.js (npm run test:mutation -- bip39_utils)
+// ============================================================================
+const crypto = require('crypto');
+const bip39  = require('bip39');
+const { MNEMONICS_ERROR } = require('@crypto/bip39_utils.js');
+
+const WORDLIST_SIZE  = 2048;
+const LAST_INDEX     = WORDLIST_SIZE - 1;
+const BINARY_DIGITS  = 11;
+const ABANDON_ABOUT  = 'abandon '.repeat(11) + 'about';
+const UNKNOWN_WORD   = 'abuot';
+
+// Official BIP39 wordlists (bip39 package: independent reference)
+const OFFICIAL_WORDLISTS = {
+  EN: 'english', FR: 'french', ES: 'spanish', IT: 'italian', CS: 'czech', PT: 'portuguese',
+  JP: 'japanese', KO: 'korean', SC: 'chinese_simplified', TC: 'chinese_traditional',
+};
+// Wordlists of Cryptocalc (not in BIP39): SHA256 of the 2048 words joined by '\n', frozen 2026-12-07
+const CUSTOM_WORDLIST_SHA256 = {
+  DE: 'cfeeb98ca69ad96d5190dec627f212995103fd9fb932278c146ad1917b565414',
+  EO: 'e9dfd29ec7ebb7bd16b7aced49cffad901ab80fb4f1bed4a3957b03c7492ef2f',
+  RU: '77f5c05a0c676016265cd01f3dc75f5b4a1bf84cd0f1a23d7c84bec658de34d5',
+  LA: '211a1825815b2c059ae19230e13e95c9876bc7bc9231dffe0005c0156bca2485',
+  EL: 'da710d1787f579ecdfd85a269bbbc5313a056040cd69830d08f3aa1e40dca145',
+  HI: '8c08cf1a9b466dcaf851b8e7bc0bf67979e7518b4f54136f2bdd3fa4ff98f3ae',
+  GU: '24eeeff983be16e5f79ddf31e2f40c8f146bd09a1959d31e10f8ce91981555ad',
+  BN: '60bf98ce009c3208da6364e145db05057e70c7908d8d25b88e324cf0b2f29bb0',
+};
+const wordlistSha256 = (words) => crypto.createHash('sha256').update(words.join('\n'), 'utf8').digest('hex');
+const removeAccents  = (text) => text.normalize('NFD').replace(/[̀-ͯ]/g, '');
+
+describe('GetBIP39Dictionary - content of each wordlist (plan 2.8)', () => {
+  test.each(Object.keys(OFFICIAL_WORDLISTS))('%s: the official BIP39 wordlist', (lang) => {
+    expect(Bip39Utils.GetBIP39Dictionary(lang)).toEqual(bip39.wordlists[OFFICIAL_WORDLISTS[lang]]);
+  });
+
+  test.each(Object.keys(CUSTOM_WORDLIST_SHA256))('%s: 2048 words, unchanged (SHA256)', (lang) => {
+    const words = Bip39Utils.GetBIP39Dictionary(lang);
+    expect(words.length).toBe(WORDLIST_SIZE);
+    expect(wordlistSha256(words)).toBe(CUSTOM_WORDLIST_SHA256[lang]);
+  });
+
+  test('Simplified and Traditional Chinese are different wordlists', () => {
+    expect(Bip39Utils.GetBIP39Dictionary('SC')).not.toEqual(Bip39Utils.GetBIP39Dictionary('TC'));
+  });
+});
+
+describe('GetMnemonicFromWordIndex (plan 2.8)', () => {
+  test('first and last index of the English wordlist', () => {
+    expect(Bip39Utils.GetMnemonicFromWordIndex(0, 'EN')).toBe('abandon');
+    expect(Bip39Utils.GetMnemonicFromWordIndex(LAST_INDEX, 'EN')).toBe('zoo');
+  });
+
+  test('index of another language', () => {
+    expect(Bip39Utils.GetMnemonicFromWordIndex(0, 'FR')).toBe('abaisser');
+  });
+
+  test('no language: English', () => {
+    expect(Bip39Utils.GetMnemonicFromWordIndex(3, undefined)).toBe('about');
+  });
+
+  test.each([-1, WORDLIST_SIZE])('index %i out of range: empty string', (index) => {
+    expect(Bip39Utils.GetMnemonicFromWordIndex(index, 'EN')).toBe('');
+  });
+});
+
+describe('GetWordIndexes (plan 2.8)', () => {
+  test('decimal indexes, and English when no language is given', () => {
+    expect(Bip39Utils.GetWordIndexes('abandon about zoo')).toEqual(['0', '3', String(LAST_INDEX)]);
+  });
+
+  test('binary indexes (11 bits)', () => {
+    expect(Bip39Utils.GetWordIndexes('about zoo', { word_index_base: 'Binary' }))
+      .toEqual([(3).toString(2).padStart(BINARY_DIGITS, '0'), LAST_INDEX.toString(2)]);
+  });
+
+  test('word of the given language, also found without its accents', () => {
+    const words = Bip39Utils.GetBIP39Dictionary('FR');
+    const index = words.findIndex((word) => removeAccents(word) !== word); // first accented word
+    expect(index).toBeGreaterThan(0);
+    expect(Bip39Utils.GetWordIndexes(removeAccents(words[index]), { [LANG]: 'FR' })).toEqual([String(index)]);
+  });
+
+  // NB: up to 0.5.36 an unknown word gave the index "-1" ("000000000-1" in binary)
+  test('unknown word: error with the reason and the position, never the word', () => {
+    let error;
+    try { Bip39Utils.GetWordIndexes('abandon ' + UNKNOWN_WORD); } catch (e) { error = e; }
+    expect(error).toBeInstanceOf(Error);
+    expect({ reason: error.reason, position: error.position }).toEqual({ reason: MNEMONICS_ERROR.UNKNOWN_WORD, position: 2 });
+    expect(error.message).not.toContain(UNKNOWN_WORD);
+  });
+});
+
+describe('Default values (plan 2.8)', () => {
+  test('EntropyToMnemonics: no entropy is an error', () => {
+    expect(() => Bip39Utils.EntropyToMnemonics(undefined, 'EN')).toThrow();
+    expect(() => Bip39Utils.EntropyToMnemonics('', 'EN')).toThrow();
+  });
+
+  test('GetChecksumBitCount: no word count = 12 words (4 bits)', () => {
+    expect(Bip39Utils.GetChecksumBitCount(undefined)).toBe(Bip39Utils.GetChecksumBitCount(12));
+    expect(Bip39Utils.GetChecksumBitCount(undefined)).toBe(4);
+  });
+
+  test('WordIndexesToMnemonics: no indexes = no phrase; no language = English', () => {
+    expect(Bip39Utils.WordIndexesToMnemonics(undefined)).toEqual([]);
+    expect(Bip39Utils.WordIndexesToMnemonics(ABANDON_ABOUT.split(' ').map((w) => String(bip39.wordlists.english.indexOf(w)))))
+      .toBe(ABANDON_ABOUT);
+  });
+});

@@ -291,3 +291,172 @@ describe('MnemonicsToEntropyInfoCustom keeps the trailing zeros (plan 2.3)', () 
     expect({ entropy: info[ENTROPY_HEX], valid: info.isValid }).toEqual({ entropy: OFFICIAL_VECTORS[0].entropy, valid: true });
   });
 });
+
+// ============================================================================
+// Plan 2.8 - surviving mutants of bip39_utils.js (npm run test:mutation -- bip39_utils)
+// ============================================================================
+
+// Errors of an invalid phrase: the reason and the position, never the word (a part of a secret):
+// Electron logs the errors of the IPC handlers
+const errorOf = (fn) => { try { fn(); } catch (error) { return error; } return undefined; };
+
+describe('MNEMONICS_ERROR: values shared with the Renderer (plan 2.8)', () => {
+  test('exact values (a copy is in const_gui.js)', () => {
+    expect({ ...MNEMONICS_ERROR }).toEqual({
+      WORD_COUNT: 'WORD_COUNT', UNKNOWN_WORD: 'UNKNOWN_WORD', AMBIGUOUS_WORD: 'AMBIGUOUS_WORD',
+      INDEX_OUT_OF_RANGE: 'INDEX_OUT_OF_RANGE', CHECKSUM: 'CHECKSUM',
+    });
+  });
+});
+
+describe('Word index: a decimal number only (plan 2.8)', () => {
+  test.each(['abc12', '12abc'])('"%s" is not a word index', (word) => {
+    expect(Bip39Utils.LookupWordIndex(word, 'EN').reason).toBe(MNEMONICS_ERROR.UNKNOWN_WORD);
+  });
+});
+
+describe('No phrase (plan 2.8)', () => {
+  test.each([undefined, ''])('ValidateMnemonics(%p): WORD_COUNT, no exception', (mnemonics) => {
+    expect(Bip39Utils.ValidateMnemonics(mnemonics, 'EN')).toEqual({ valid: false, reason: MNEMONICS_ERROR.WORD_COUNT });
+  });
+});
+
+describe('MnemonicsToEntropyInfo: error message (plan 2.8)', () => {
+  test('unknown word: reason and position, never the word', () => {
+    const error = errorOf(() => Bip39Utils.MnemonicsToEntropyInfo(UNKNOWN_PHRASE, 'EN'));
+    expect(error.message).toBe('Invalid secret phrase (EN): UNKNOWN_WORD at word 12');
+    expect(error.message).not.toContain(UNKNOWN_WORD);
+  });
+
+  test('wrong checksum: reason, no position', () => {
+    const error = errorOf(() => Bip39Utils.MnemonicsToEntropyInfo(ABANDON_ZOO, 'EN'));
+    expect(error.message).toBe('Invalid secret phrase (EN): CHECKSUM');
+  });
+
+  test('no language: English', () => {
+    expect(errorOf(() => Bip39Utils.MnemonicsToEntropyInfo(ABANDON_ZOO)).message)
+      .toBe('Invalid secret phrase (EN): CHECKSUM');
+  });
+});
+
+describe('MnemonicsToEntropyInfoCustom: 1 to 24 words (plan 2.8)', () => {
+  test('word indexes are accepted', () => {
+    const info = Bip39Utils.MnemonicsToEntropyInfoCustom(ABANDON_ABOUT_INDEXES, 'EN');
+    expect({ entropy: info[ENTROPY_HEX], valid: info.isValid }).toEqual({ entropy: OFFICIAL_VECTORS[0].entropy, valid: true });
+  });
+
+  test('words separated by several spaces or ideographic spaces (U+3000)', () => {
+    const expected = OFFICIAL_VECTORS[0].entropy;
+    expect(Bip39Utils.MnemonicsToEntropyInfoCustom('  ' + ABANDON_ABOUT.replaceAll(' ', '   ') + ' ', 'EN')[ENTROPY_HEX]).toBe(expected);
+    expect(Bip39Utils.MnemonicsToEntropyInfoCustom(ABANDON_ABOUT.replaceAll(' ', '　'), 'EN')[ENTROPY_HEX]).toBe(expected);
+  });
+
+  test('no language: guessed from the words', () => {
+    const phrase = Bip39Utils.EntropyToMnemonics(OFFICIAL_VECTORS[0].entropy, 'FR');
+    expect(Bip39Utils.MnemonicsToEntropyInfoCustom(phrase)[ENTROPY_HEX]).toBe(OFFICIAL_VECTORS[0].entropy);
+  });
+
+  test('wrong checksum: decoded, isValid false', () => {
+    expect(Bip39Utils.MnemonicsToEntropyInfoCustom(ABANDON_ZOO, 'EN').isValid).toBe(false);
+  });
+
+  // Entropy bits not a multiple of 4: the last hex digit is padded with zeros on the right
+  test.each([
+    ['zoo',                 'ffc'],              // 1 word: 10 bits of entropy + 1 checksum bit
+    ['zoo zoo zoo zoo zoo', 'fffffffffffffc'],   // 5 words: 54 bits + 1
+  ])('"%s": entropy %s', (phrase, entropy) => {
+    expect(Bip39Utils.MnemonicsToEntropyInfoCustom(phrase, 'EN')[ENTROPY_HEX]).toBe(entropy);
+  });
+
+  test('unknown word: error with the reason and the position, never the word', () => {
+    const error = errorOf(() => Bip39Utils.MnemonicsToEntropyInfoCustom(UNKNOWN_PHRASE, 'EN'));
+    expect({ reason: error.reason, position: error.position }).toEqual({ reason: MNEMONICS_ERROR.UNKNOWN_WORD, position: 12 });
+    expect(error.message).not.toContain(UNKNOWN_WORD);
+  });
+
+  // NB: up to 0.5.36 an index over 2047 gave a wrong entropy
+  test('index over 2047: INDEX_OUT_OF_RANGE with its position', () => {
+    const error = errorOf(() => Bip39Utils.MnemonicsToEntropyInfoCustom('0 '.repeat(11) + WORDLIST_SIZE, 'EN'));
+    expect({ reason: error.reason, position: error.position }).toEqual({ reason: MNEMONICS_ERROR.INDEX_OUT_OF_RANGE, position: 12 });
+  });
+
+  test.each([[25, MNEMONICS_ERROR.WORD_COUNT], [0, MNEMONICS_ERROR.UNKNOWN_WORD]])('%i words: %s', (word_count, reason) => {
+    const phrase = Array(word_count).fill('abandon').join(' ');
+    expect(errorOf(() => Bip39Utils.MnemonicsToEntropyInfoCustom(phrase, 'EN')).reason).toBe(reason);
+  });
+
+  test('not a string: WORD_COUNT', () => {
+    expect(errorOf(() => Bip39Utils.MnemonicsToEntropyInfoCustom(undefined, 'EN')).reason).toBe(MNEMONICS_ERROR.WORD_COUNT);
+  });
+});
+
+describe('Custom checksum (plan 2.8)', () => {
+  test('checksum bits of 1 to 24 words', () => {
+    const counts = Array.from({ length: 24 }, (_, i) => Bip39Utils.GetChecksumBitCountCustom(i + 1));
+    expect(counts).toEqual([1, 1, 1, 1, 1, 2, 2, 2, 3, 3, 3, 4, 4, 4, 5, 5, 5, 6, 6, 6, 7, 7, 7, 8]);
+  });
+
+  // Reference: first bits of SHA256 of the bytes of the entropy, with a leading '0' when its length is odd
+  test('odd number of hex digits: checksum of the entropy with a leading zero', () => {
+    const word_count = 24;
+    const bits       = Bip39Utils.GetChecksumBitCountCustom(word_count);
+    const entropy    = OFFICIAL_VECTORS[1].entropy.slice(0, 31); // 31 hex digits (odd)
+    const sha256     = crypto.createHash('sha256').update(Buffer.from('0' + entropy, 'hex')).digest();
+    const expected   = [...sha256].map((byte) => byte.toString(2).padStart(BITS_PER_BYTE, '0')).join('').slice(0, bits);
+    expect(Bip39Utils.EntropyToChecksumCustom(entropy, word_count)).toBe(expected);
+  });
+});
+
+describe('Other surviving mutants (plan 2.8)', () => {
+  const sha256Hex = (data) => crypto.createHash('sha256').update(data).digest('hex');
+  const firstBits = (hex, bits) => [...Buffer.from(hex, 'hex')].map((byte) => byte.toString(2).padStart(BITS_PER_BYTE, '0')).join('').slice(0, bits);
+
+  test('EntropyToMnemonics: no entropy, explicit error', () => {
+    expect(() => Bip39Utils.EntropyToMnemonics('', 'EN')).toThrow("'entropy_hex' NOT DEFINED");
+  });
+
+  test('MnemonicsToEntropyInfoCustom: index 2047 is accepted', () => {
+    expect(Bip39Utils.MnemonicsToEntropyInfoCustom('0 '.repeat(11) + (WORDLIST_SIZE - 1), 'EN')[ENTROPY_HEX])
+      .toBe('0'.repeat(30) + '7f');
+  });
+
+  // 'abandon' is in the French wordlist too (index 1): the given language wins over the guessed one (EN)
+  test('MnemonicsToEntropyInfoCustom: the given language is used, not guessed', () => {
+    const phrase = Array(12).fill('abandon').join(' ');
+    expect(Bip39Utils.MnemonicsToEntropyInfoCustom(phrase, 'FR')[ENTROPY_HEX]).toBe('00200400801002004008010020040080');
+  });
+
+  test('GetChecksumBitCountCustom: no word count = 12 words (4 bits)', () => {
+    expect(Bip39Utils.GetChecksumBitCountCustom(undefined)).toBe(4);
+  });
+
+  test('WordIndexesToMnemonics: phrase in the given language', () => {
+    expect(Bip39Utils.WordIndexesToMnemonics(ABANDON_ABOUT_INDEXES.split(' '), 'FR'))
+      .toBe(Bip39Utils.EntropyToMnemonics(OFFICIAL_VECTORS[0].entropy, 'FR'));
+  });
+
+  test('GetWordIndexes: the exact (accented) word wins over its unaccented form', () => {
+    expect(Bip39Utils.GetWordIndexes(GREEK_POTE.accented_2, { [LANG]: 'EL' })).toEqual([String(GREEK_POTE.index_2)]);
+  });
+
+  test('GetWordIndexes: an unknown base gives no index', () => {
+    expect(Bip39Utils.GetWordIndexes('zoo', { word_index_base: 'Octal' })).toEqual([]);
+  });
+
+  // Hexadecimal source of another size: the entropy is SHA256 of its bytes, truncated
+  test('EntropySourceToEntropy: hex source longer than the entropy', () => {
+    const source = 'ab'.repeat(32);
+    expect(Bip39Utils.EntropySourceToEntropy(source, { word_count: 12 }))
+      .toBe(sha256Hex(Buffer.from(source, 'hex')).slice(0, entropyBitsOf(12) / BITS_PER_HEX_DIGIT));
+  });
+
+  // Not hexadecimal: SHA256 of the text (8 bits: not a BIP39 entropy size)
+  test('EntropyToChecksum: text which is not hexadecimal', () => {
+    expect(Bip39Utils.EntropyToChecksum('xyz')).toBe(firstBits(sha256Hex('xyz'), BITS_PER_BYTE));
+  });
+
+  // Invalid hexadecimal: checksum of a single zero byte (fallback)
+  test('EntropyToChecksumCustom: invalid hexadecimal', () => {
+    expect(Bip39Utils.EntropyToChecksumCustom('zz', 24)).toBe(firstBits(sha256Hex(Buffer.from([0])), BITS_PER_BYTE));
+  });
+});

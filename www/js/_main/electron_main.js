@@ -1489,7 +1489,14 @@ class ElectronMain {
 			console.log(">> " + ToMain_RQ_MNEMONIC_TO_WORD_INDEX + "  mnemonics: " + redactSecret( mnemonics ));
 			console.log(">> " + ToMain_RQ_MNEMONIC_TO_WORD_INDEX + "  options: " + JSON.stringify(options));
 			
-			let word_indexes = Bip39Utils.GetWordIndexes( mnemonics, options );
+			// NB: an unknown word gives the index -1 (GetWordIndexes throws an error since plan 2.8)
+			let word_indexes = [];
+			try {
+				word_indexes = Bip39Utils.GetWordIndexes( mnemonics, options );
+			}
+			catch ( error ) {
+				return -1;
+			}
 			
 			console.log(">> " + ToMain_RQ_MNEMONIC_TO_WORD_INDEX + "  word_indexes: " + redactSecret( word_indexes ));
 			console.log(">> " + ToMain_RQ_MNEMONIC_TO_WORD_INDEX + "  word_indexes.length: " + word_indexes.length);
