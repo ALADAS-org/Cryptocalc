@@ -599,9 +599,8 @@ class Bip39Utils {
 			}
 			
 			entropy_hex = hex_chars.join('');
-			// Enlever les zéros de fin inutiles (optionnel)
-			entropy_hex = entropy_hex.replace(/0+$/, '');
-			if ( entropy_hex === "" ) entropy_hex = "0";
+			// NB: up to 0.5.36 the trailing zeros were removed: an entropy ending with a '0' hex digit
+			//     (1 phrase out of 16) gave a shorter entropy (plan 2.3)
 		}
 		
 		pretty_log("Mnk2EinfC> entropy_hex", redactSecret( entropy_hex ));

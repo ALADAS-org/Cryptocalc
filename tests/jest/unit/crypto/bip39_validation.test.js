@@ -268,3 +268,26 @@ describe('GuessMnemonicsLang (plan 2.3)', () => {
     expect(Bip39Utils.GuessMnemonicsLang(undefined)).toBe('');
   });
 });
+
+// Plan 2.3: the Entropy Converter decodes a phrase with MnemonicsToEntropyInfoCustom
+// NB: up to 0.5.36 its trailing zeros were removed: an entropy ending with a '0' hex digit
+//     (1 phrase out of 16) gave a shorter entropy and a wrong expected checksum
+describe('MnemonicsToEntropyInfoCustom keeps the trailing zeros (plan 2.3)', () => {
+  // Deterministic entropies (SHA256 of '<bits>-<i>') whose last hex digits are forced to '0'
+  const TRAILING_ZEROS = [1, 2, 5];
+  const entropyEndingWithZeros = (bits, zeros) =>
+    crypto.createHash('sha256').update(`${bits}-${zeros}`).digest('hex').slice(0, bits / BITS_PER_HEX_DIGIT - zeros) + '0'.repeat(zeros);
+
+  test.each(BIP39_WORD_COUNTS)('%i words: entropy ending with zeros decoded unchanged, checksum valid', (word_count) => {
+    TRAILING_ZEROS.forEach((zeros) => {
+      const entropy = entropyEndingWithZeros(entropyBitsOf(word_count), zeros);
+      const info    = Bip39Utils.MnemonicsToEntropyInfoCustom(Bip39Utils.EntropyToMnemonics(entropy, 'EN'), 'EN');
+      expect({ zeros, entropy: info[ENTROPY_HEX], valid: info.isValid }).toEqual({ zeros, entropy, valid: true });
+    });
+  });
+
+  test('official vector "abandon ... about": 32 zeros (formerly "0")', () => {
+    const info = Bip39Utils.MnemonicsToEntropyInfoCustom(ABANDON_ABOUT, 'EN');
+    expect({ entropy: info[ENTROPY_HEX], valid: info.isValid }).toEqual({ entropy: OFFICIAL_VECTORS[0].entropy, valid: true });
+  });
+});
