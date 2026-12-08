@@ -77,6 +77,7 @@ contextBridge.exposeInMainWorld(
 		
 		GuessMnemonicsLang:              (data) => ipcRenderer.invoke("ToMain:Request/guess_mnemonics_lang", data),
 		ValidateMnemonics:               (data) => ipcRenderer.invoke("ToMain:Request/validate_mnemonics", data),
+		ValidateEntropy:                 (data) => ipcRenderer.invoke("ToMain:Request/validate_entropy", data),
 		GetUUID:                         (data) => ipcRenderer.invoke("ToMain:Request/get_UUID", data),
 		GetFortuneCookie:                (data) => ipcRenderer.invoke("ToMain:Request/get_FortuneCookie", data),
 		

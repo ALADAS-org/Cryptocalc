@@ -3050,6 +3050,10 @@ class MainGUI {
 		evt.preventDefault();
 		
         let paste_data = (evt.clipboardData || evt.clipboardData).getData("text");
+		// NB: a '0x' prefix is not a part of the entropy (plan 2.7): up to 0.5.36 its 2 characters
+		//     made a full entropy too long, and the paste was refused
+		paste_data = paste_data.trim();
+		if ( /^0x/i.test( paste_data ) )  paste_data = paste_data.substring( 2 );
 		let paste_length = paste_data.length;
 		
 		trace2Main("   paste_data(" + paste_length + "): " + redactSecret( paste_data ));		

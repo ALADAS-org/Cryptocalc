@@ -317,3 +317,22 @@ describe('onMnemonicsPaste - spaces (plan 2.5)', () => {
       expect(GuiUtils.NormalizeMnemonics(phrase)).toBe(Bip39Utils.NormalizeMnemonics(phrase));
     });
 });
+
+// ============================================================================
+// Plan 2.7: entropy pasted with a '0x' prefix
+// ============================================================================
+
+describe('onEntropyPaste - 0x prefix (plan 2.7)', () => {
+  // NB: up to 0.5.36 the 2 characters of the prefix made a full entropy too long: the paste was refused
+  test('0x + the expected digits: accepted without the prefix', async () => {
+    const sandbox = createPasteSandbox('EN');
+    const { gui, K, attributes } = sandbox;
+    const entropy = FR_ENTROPY; // 32 hex digits (12 words)
+    attributes[K.EXPECTED_ENTROPY_DIGITS] = entropy.length;
+    gui.Entropy = ABANDON_ABOUT_ENTROPY;
+
+    await gui.onEntropyPaste({ preventDefault() {}, clipboardData: { getData: () => ' 0x' + entropy + ' ' } });
+
+    expect(sandbox.update_calls).toEqual([entropy]);
+  });
+});

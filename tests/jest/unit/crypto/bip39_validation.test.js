@@ -17,7 +17,7 @@ const crypto = require('crypto');
 const bip39  = require('bip39');
 
 const { PrettyLog, UNIT_TESTS_LOG_MODE } = require('@util/log/log_utils.js');
-const { Bip39Utils, MNEMONICS_ERROR }    = require('@crypto/bip39_utils.js');
+const { Bip39Utils, MNEMONICS_ERROR, ENTROPY_ERROR } = require('@crypto/bip39_utils.js');
 const { ENTROPY_HEX, BIP39_WORD_COUNTS, BIP39_SIZES } = require('@crypto/const_wallet.js');
 const { LANG }                           = require('@www/js/const_keywords.js');
 
@@ -411,8 +411,9 @@ describe('Other surviving mutants (plan 2.8)', () => {
   const sha256Hex = (data) => crypto.createHash('sha256').update(data).digest('hex');
   const firstBits = (hex, bits) => [...Buffer.from(hex, 'hex')].map((byte) => byte.toString(2).padStart(BITS_PER_BYTE, '0')).join('').slice(0, bits);
 
-  test('EntropyToMnemonics: no entropy, explicit error', () => {
-    expect(() => Bip39Utils.EntropyToMnemonics('', 'EN')).toThrow("'entropy_hex' NOT DEFINED");
+  test('EntropyToMnemonics: no entropy, no phrase and no exception (plan 2.7)', () => {
+    expect(Bip39Utils.EntropyToMnemonics('', 'EN')).toBe('');
+    expect(Bip39Utils.EntropyToMnemonics(undefined, 'EN')).toBe('');
   });
 
   test('MnemonicsToEntropyInfoCustom: index 2047 is accepted', () => {
@@ -528,5 +529,42 @@ describe('WordIndexesToMnemonics: invalid word index (plan 2.5)', () => {
 
   test('valid indexes: the phrase', () => {
     expect(Bip39Utils.WordIndexesToMnemonics(ABANDON_ABOUT_INDEXES.split(' '), 'EN')).toBe(ABANDON_ABOUT);
+  });
+});
+
+// ============================================================================
+// Plan 2.7 - hexadecimal entropy: '0x' prefix and lengths
+// ============================================================================
+describe('ValidateEntropy (plan 2.7): errors, never an exception', () => {
+  const HEX64 = OFFICIAL_VECTORS[1].entropy + OFFICIAL_VECTORS[1].entropy; // 64 hex digits
+
+  test.each([32, 40, 48, 56, 64])('%i hex digits, with or without 0x: valid', (digits) => {
+    const expected = { valid: true, bits: digits * BITS_PER_HEX_DIGIT };
+    expect(Bip39Utils.ValidateEntropy(HEX64.slice(0, digits))).toEqual(expected);
+    expect(Bip39Utils.ValidateEntropy('0x' + HEX64.slice(0, digits))).toEqual(expected);
+  });
+
+  test.each([30, 34, 66, 0])('%i hex digits: ENTROPY_LENGTH with the length', (digits) => {
+    const entropy = (HEX64 + 'ab').slice(0, digits);
+    expect(Bip39Utils.ValidateEntropy(entropy)).toEqual({ valid: false, reason: ENTROPY_ERROR.ENTROPY_LENGTH, digits });
+  });
+
+  test.each([['not hexadecimal', 'xyz'], ['undefined', undefined], ['a number', 1234]])('%s: NOT_HEX', (label, entropy) => {
+    expect(Bip39Utils.ValidateEntropy(entropy)).toEqual({ valid: false, reason: ENTROPY_ERROR.NOT_HEX });
+  });
+});
+
+describe('EntropyToMnemonics: 0x prefix and invalid lengths (plan 2.7)', () => {
+  const HEX64 = OFFICIAL_VECTORS[1].entropy + OFFICIAL_VECTORS[1].entropy;
+
+  test.each([32, 64])('0x + %i digits: same phrase as without the prefix', (digits) => {
+    const entropy = HEX64.slice(0, digits);
+    expect(Bip39Utils.EntropyToMnemonics('0x' + entropy, 'EN')).toBe(Bip39Utils.EntropyToMnemonics(entropy, 'EN'));
+    expect(Bip39Utils.EntropyToChecksum('0x' + entropy)).toBe(Bip39Utils.EntropyToChecksum(entropy));
+  });
+
+  // NB: up to 0.5.36 30, 34 and 66 digits gave a phrase of 12, 14 and 25 words
+  test.each([30, 34, 66])('%i hex digits: no phrase, no exception', (digits) => {
+    expect(Bip39Utils.EntropyToMnemonics((HEX64 + 'ab').slice(0, digits), 'EN')).toBe('');
   });
 });

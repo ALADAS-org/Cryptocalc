@@ -241,6 +241,7 @@ const SEEDPHRASE_UNKNOWN_WORD_MSGID       = "SEEDPHRASE_UNKNOWN_WORD_MSGID";
 const SEEDPHRASE_AMBIGUOUS_WORD_MSGID     = "SEEDPHRASE_AMBIGUOUS_WORD_MSGID";
 const SEEDPHRASE_INDEX_OUT_OF_RANGE_MSGID = "SEEDPHRASE_INDEX_OUT_OF_RANGE_MSGID";
 const SEEDPHRASE_CHECKSUM_MSGID           = "SEEDPHRASE_CHECKSUM_MSGID";
+const ENTROPY_LENGTH_MSGID                = "ENTROPY_LENGTH_MSGID"; // '{digits}' replaced (plan 2.7)
 
 // Reasons of an invalid secret phrase ('reason' of Bip39Utils.ValidateMnemonics)
 // NB: same values as MNEMONICS_ERROR in bip39_utils.js, which the Renderer does not load

@@ -821,6 +821,25 @@ class EntropyConverterDialog {
 		let log_msg = ">> " + _CYAN_ + "EntropyConverterDialog.onChangeInputField" + _END_;
 		window.ipcMain.logToMain(log_msg);
 		
+		// Hexadecimal entropy (plan 2.7): '0x' prefix removed (up to 0.5.36 its '0' was kept as a digit);
+		// a length which is not a BIP39 one is refused with a message and the previous values are kept
+		// (up to 0.5.36 the other fields were cleared, and over 64 digits the entropy was truncated)
+		if ( source_elt_id == ECONVERTER_HEXADECIMAL_INPUT_ID ) {
+			let hex_value = HtmlUtils.GetElementValue( ECONVERTER_HEXADECIMAL_INPUT_ID ).trim();
+			if ( /^0x/i.test( hex_value ) )  hex_value = hex_value.substring( 2 );
+			hex_value = [...hex_value].filter( (c) => HEXADECIMAL_ALPHABET.indexOf( c ) != -1 ).join('');
+			if ( hex_value != '' ) {
+				let validation = await window.ipcMain.ValidateEntropy( { entropy_hex: hex_value } );
+				if ( ! validation.valid ) {
+					HtmlUtils.SetElementValue( ECONVERTER_HEXADECIMAL_INPUT_ID, this.previous_hex ?? '' );
+					let msg = await window.ipcMain.GetLocalizedMsg( ENTROPY_LENGTH_MSGID );
+					GuiUtils.ShowErrorDialog( GuiUtils.FormatMessage( msg, { digits: validation.digits } ) );
+					return;
+				}
+			}
+			HtmlUtils.SetElementValue( ECONVERTER_HEXADECIMAL_INPUT_ID, hex_value );
+		}
+
 		// console.log("   source_elt_id: " + source_elt_id);		
 		let field_value = HtmlUtils.GetElementValue( source_elt_id );
 		// console.log("   Change field_value: " + field_value + "  length: " + field_value.length + "  bytes: " + field_value.length/2);
@@ -886,6 +905,7 @@ class EntropyConverterDialog {
                 if ( current_field_id != '' ) await this.propagateNewValue( current_field_id );
 			}
 		}
+		this.previous_hex = HtmlUtils.GetElementValue( ECONVERTER_HEXADECIMAL_INPUT_ID ); // plan 2.7
 	} // async onChangeInputField()	
 	
 	getWordIndexFromEvent( evt ) { 
@@ -1430,6 +1450,7 @@ class EntropyConverterDialog {
 	} // onClearFields()
 	
 	clearFields() {
+		this.previous_hex = ''; // plan 2.7
 		HtmlUtils.SetElementValue( ECONVERTER_ENTROPY_SIZE_VALUE_ID,   '0' ); 	
 		HtmlUtils.SetElementValue( ECONVERTER_ENTROPY_WORD_COUNT_ID,   '0' );
 		

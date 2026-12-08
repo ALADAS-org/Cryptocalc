@@ -42,5 +42,6 @@
   "SEEDPHRASE_UNKNOWN_WORD_MSGID":       "*Error* Seedphrase word {position} is not in the wordlist: '{word}'",
   "SEEDPHRASE_AMBIGUOUS_WORD_MSGID":     "*Error* Seedphrase word {position} matches several words, type its accents: '{word}'",
   "SEEDPHRASE_INDEX_OUT_OF_RANGE_MSGID": "*Error* Seedphrase word {position} is not a word index (0..2047): '{word}'",
-  "SEEDPHRASE_CHECKSUM_MSGID":           "*Error* Invalid Seedphrase checksum (a word is wrong or misplaced)"
+  "SEEDPHRASE_CHECKSUM_MSGID":           "*Error* Invalid Seedphrase checksum (a word is wrong or misplaced)",
+  "ENTROPY_LENGTH_MSGID":                "*Error* Invalid entropy: {digits} hexadecimal digits (expected 32, 40, 48, 56 or 64)"
 }

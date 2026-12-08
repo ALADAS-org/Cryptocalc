@@ -216,3 +216,24 @@ describe('EntropySize', () => {
     });
   });
 });
+
+// Plan 2.7: a '0x' prefix is not a part of the entropy
+// NB: up to 0.5.36 it was counted as 2 hex digits ('0x' + 64 digits = 264 bits, '0x' + 32 digits = 24 words)
+describe('EntropySize - 0x prefix (plan 2.7)', () => {
+  const HEX64 = '37297b2455dbaa522dea2cd9a0be34ab488c8f00e0ef7085d73137e2b84c94db';
+  const BIP39_HEX_DIGITS = { 32: 12, 40: 15, 48: 18, 56: 21, 64: 24 };
+
+  test('0x + 64 digits: 256 bits, as 64 digits without prefix', () => {
+    expect(EntropySize.GetBitCount('0x' + HEX64)).toBe(256);
+    expect(EntropySize.GetBitCount('0x' + HEX64)).toBe(EntropySize.GetBitCount(HEX64));
+  });
+
+  test.each(Object.entries(BIP39_HEX_DIGITS))('0x + %s digits: %i words', (digits, word_count) => {
+    expect(EntropySize.GetWordCount('0x' + HEX64.slice(0, Number(digits)))).toBe(word_count);
+  });
+
+  test('truncation (12 words): the first 32 digits, without the prefix', () => {
+    expect(EntropySize.TruncateToEntropySize('0x' + HEX64, 12)).toBe(HEX64.slice(0, 32));
+    expect(EntropySize.GetSHA256Substring('0x' + HEX64, 12)).toBe(HEX64.slice(0, 32));
+  });
+});

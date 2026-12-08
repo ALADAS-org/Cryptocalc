@@ -24,7 +24,8 @@ const BIP39_SIZES = [
   { words: 12, bits: 128 }, { words: 15, bits: 160 }, { words: 18, bits: 192 },
   { words: 21, bits: 224 }, { words: 24, bits: 256 },
 ];
-const INVALID_HEX_DIGITS   = 30;            // 120 bits: not a BIP39 entropy size
+const INVALID_HEX_DIGITS_LIST = [30, 34, 66]; // not a BIP39 entropy size (66: over 256 bits)
+const ERROR_DIALOG = { MESSAGE: '.iziToast-message', OK: '.iziToast-buttons button' };
 const INVALID_WORD_COUNTS  = [11, 13, 23];
 // Menu items, found by their label in any language of the application (keys of gui-msg-xx.json)
 const MENU = {
@@ -76,10 +77,23 @@ test.describe('BIP39 sizes - Tools dialogs and Entropy source', () => {
       expect(await readValue(page, CONVERTER.SIZE)).toBe(String(bits));
     }
 
-    // Not a BIP39 size: no secret phrase, no Base64
-    await page.fill(CONVERTER.HEX, HEX64.slice(0, INVALID_HEX_DIGITS));
-    await expect.poll(() => readValue(page, CONVERTER.SECRET_PHRASE), { timeout: POLL_TIMEOUT }).toBe('');
-    expect(await readValue(page, CONVERTER.BASE64)).toBe('');
+    // Not a BIP39 size (plan 2.7): error dialog with the length, the previous values are kept
+    // NB: up to 0.5.36 the other fields were cleared without any message
+    const previous_base64 = await readValue(page, CONVERTER.BASE64);
+    for (const digits of INVALID_HEX_DIGITS_LIST) {
+      await page.fill(CONVERTER.HEX, (HEX64 + 'ab').slice(0, digits));
+      await expect(page.locator(ERROR_DIALOG.MESSAGE)).toContainText(String(digits), { timeout: POLL_TIMEOUT });
+      await page.click(ERROR_DIALOG.OK);
+      await expect(page.locator(ERROR_DIALOG.MESSAGE)).toHaveCount(0, { timeout: POLL_TIMEOUT });
+      expect(await readValue(page, CONVERTER.HEX)).toBe(HEX64);
+      expect(await readValue(page, CONVERTER.SECRET_PHRASE)).toBe(phraseOf(24));
+      expect(await readValue(page, CONVERTER.BASE64)).toBe(previous_base64);
+    }
+
+    // '0x' prefix (plan 2.7): removed, not counted (up to 0.5.36 its '0' was kept as a digit)
+    await page.fill(CONVERTER.HEX, '0x' + hexOfBits(128));
+    await expect.poll(() => readValue(page, CONVERTER.SECRET_PHRASE), { timeout: POLL_TIMEOUT }).toBe(phraseOf(12));
+    expect(await readValue(page, CONVERTER.HEX)).toBe(hexOfBits(128));
   });
 
   test('Secret phrase Translator: EN -> FR, and only BIP39 word counts are accepted', async ({ page, electronApp }) => {

@@ -102,6 +102,7 @@ const { NULL_HEX,
 		ENTROPY_HEX,
 		MASTER_PK_HEX, ROOT_PK_HEX, 
 		PRIVATE_KEY, PUBLIC_KEY_HEX,
+		BIP39_ENTROPY_BIT_SIZES,
 		getBip39Size
 	  }                      = require('./const_wallet.js');
 	  
@@ -147,6 +148,15 @@ const MNEMONICS_ERROR = Object.freeze({
 	INDEX_OUT_OF_RANGE: 'INDEX_OUT_OF_RANGE', // word index (decimal) not in 0..2047
 	CHECKSUM:           'CHECKSUM',           // the last bits do not match SHA256(entropy)
 });
+
+// Reason of an invalid hexadecimal entropy (Bip39Utils.ValidateEntropy, plan 2.7)
+const ENTROPY_ERROR = Object.freeze({
+	NOT_HEX:        'NOT_HEX',        // not a hexadecimal string (an optional '0x' prefix is allowed)
+	ENTROPY_LENGTH: 'ENTROPY_LENGTH', // not 32, 40, 48, 56 or 64 hex digits (128..256 bits)
+});
+const BITS_PER_HEX_DIGIT = 4;
+// Hex digits of the BIP39 entropy sizes: 32, 40, 48, 56, 64
+const BIP39_ENTROPY_HEX_DIGITS = BIP39_ENTROPY_BIT_SIZES.map( (bits) => bits / BITS_PER_HEX_DIGIT );
 
 const BIP39_WORDLIST_SIZE = 2048;
 const BITS_PER_WORD       = 11;
@@ -222,9 +232,12 @@ class Bip39Utils {
 		pretty_func_header_log( "Bip39Utils.EntropyToMnemonics" );
 		
 		// pretty_log( "b39.E2Mnk> entropy_hex", entropy_hex );
-		if ( entropy_hex == undefined || entropy_hex == "" ) {
-			throw new Error("Bip39Utils.EntropyToMnemonics 'entropy_hex' NOT DEFINED");
-		} 
+		// NB: an invalid entropy gives no phrase, not an exception (plan 2.7): Bip39Utils.ValidateEntropy()
+		//     gives the reason. Up to 0.5.36 34 or 66 hex digits gave a phrase of 14 or 25 words
+		if ( ! Bip39Utils.ValidateEntropy( entropy_hex ).valid ) {
+			return "";
+		}
+		entropy_hex = hexWithoutPrefix( entropy_hex );
 		
 		if ( lang == undefined )  lang = "EN";
 		
@@ -409,9 +422,8 @@ class Bip39Utils {
 		let word_count    = EntropySize.GetWordCount( entropy_hex );
 		// NB: 'word_count' is a number or NULL_WORD_COUNT (never undefined): non BIP39 word count => 8 bits
 		let checksum_size = EntropySize.GetChecksumBitCount( word_count );
+		entropy_hex       = hexWithoutPrefix( entropy_hex );
 		entropy_hex       = EntropySize.TruncateToEntropySize( entropy_hex, word_count );
-		
-		entropy_hex        = hexWithoutPrefix( entropy_hex );
 		let entropy_binary = hexToBinary( entropy_hex );
 				                                                            
 		// !! NB !!: 
@@ -836,6 +848,20 @@ class Bip39Utils {
 		return mnemonic;
 	} // Bip39Utils.GetMnemonicFromWordIndex()
 	
+	// { valid: true, bits } or { valid: false, reason (ENTROPY_ERROR), digits } (plan 2.7): never an exception
+	//  - an optional '0x' prefix is not a part of the entropy
+	//  - 'digits': the number of hex digits received (without the prefix), never the entropy itself
+	static ValidateEntropy( entropy_hex ) {
+		if ( typeof entropy_hex !== 'string' || ! isHexString( entropy_hex ) ) {
+			return { valid: false, reason: ENTROPY_ERROR.NOT_HEX };
+		}
+		let digits = hexWithoutPrefix( entropy_hex ).length;
+		if ( ! BIP39_ENTROPY_HEX_DIGITS.includes( digits ) ) {
+			return { valid: false, reason: ENTROPY_ERROR.ENTROPY_LENGTH, digits };
+		}
+		return { valid: true, bits: digits * BITS_PER_HEX_DIGIT };
+	} // Bip39Utils.ValidateEntropy()
+
 	// See normalizeMnemonics() (plan 2.5)
 	static NormalizeMnemonics( mnemonics ) {
 		return normalizeMnemonics( mnemonics );
@@ -1050,4 +1076,5 @@ const translate_ConvertLessThan12Mnemonics = async () => {
 if (typeof exports === 'object') {
 	exports.Bip39Utils      = Bip39Utils
 	exports.MNEMONICS_ERROR = MNEMONICS_ERROR
+	exports.ENTROPY_ERROR   = ENTROPY_ERROR
 } // exports of 'bip39_utils.js'

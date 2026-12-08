@@ -134,6 +134,7 @@ const { CMD_OPEN_WALLET,
 		
 		ToMain_RQ_GUESS_MNEMONICS_LANG,	
 		ToMain_RQ_VALIDATE_MNEMONICS,
+		ToMain_RQ_VALIDATE_ENTROPY,
 		
 		ToMain_RQ_GET_OPTIONS, ToMain_RQ_SAVE_OPTIONS, ToMain_RQ_RESET_OPTIONS, ToMain_RQ_UPDATE_OPTIONS,
 		ToMain_RQ_GET_FORTUNE_COOKIE,	
@@ -1537,6 +1538,15 @@ class ElectronMain {
 			const { mnemonics, lang } = data;
 			return Bip39Utils.ValidateMnemonics( mnemonics, lang );
 		}); // "ToMain:Request/validate_mnemonics" event handler
+
+		// ================= ToMain_RQ_VALIDATE_ENTROPY ==================
+		// called like this by Renderer: await window.ipcMain.ValidateEntropy( data )
+		// { valid: true, bits } or { valid: false, reason, digits } (Bip39Utils.ValidateEntropy, plan 2.7)
+		ipcMain.handle( ToMain_RQ_VALIDATE_ENTROPY, async (event, data) => {
+			pretty_func_header_log( "[Electron]", ToMain_RQ_VALIDATE_ENTROPY );
+			const { entropy_hex } = data;
+			return Bip39Utils.ValidateEntropy( entropy_hex );
+		}); // "ToMain:Request/validate_entropy" event handler
 		
 		// =================== ToMain_RQ_CHECK_MNEMONICS ====================
 		// called like this by Renderer: await window.ipcMain.CheckMnemonics(data)

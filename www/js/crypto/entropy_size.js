@@ -17,10 +17,12 @@ const DEFAULT_CHECKSUM_BITS = 8;
 const DEFAULT_BYTE_COUNT    = 32;
 const MAX_ENTROPY_BITS      = Math.max( ...BIP39_ENTROPY_BIT_SIZES ); // 256
 
+// NB: a '0x' prefix is not a part of the entropy (plan 2.7): up to 0.5.36 it was counted
+//     as 2 hex digits ('0x' + 64 digits = 264 bits) and kept by the truncation (12..21 words)
 class EntropySize {
 	static GetBitCount( entropy_hex ) {
 		if ( ! isHexString( entropy_hex ) ) return NULL_HEX;
-		let bit_count = entropy_hex.length * 4; // 4 bits per hex digit
+		let bit_count = hexWithoutPrefix( entropy_hex ).length * 4; // 4 bits per hex digit
 		return bit_count;
 	} // EntropySize.GetBitCount()
 	
@@ -37,17 +39,15 @@ class EntropySize {
 		return ( bip39_size != undefined  &&  bip39_size.entropy_bits < MAX_ENTROPY_BITS );
 	} // EntropySize.IsTruncatedSize()
 	
-	// 12..21 words: the first 'entropy bits' of 'hex_str' (taken AS IS, a '0x' prefix is NOT removed)
+	// 12..21 words: the first 'entropy bits' of 'hex_str' without its '0x' prefix
 	// 24 words or unknown word count: 'hex_str' unchanged
 	static TruncateToEntropySize( hex_str, word_count ) {
 		if ( ! EntropySize.IsTruncatedSize( word_count ) ) return hex_str;
-		return hex_str.substring( 0, getBip39Size( word_count ).entropy_bits / 4 ); // 4 bits per hex digit
+		return hexWithoutPrefix( hex_str ).substring( 0, getBip39Size( word_count ).entropy_bits / 4 ); // 4 bits per hex digit
 	} // EntropySize.TruncateToEntropySize()
 	
-	// Returns the first 'entropy bits' of 'sha256_hex' for 'word_count' (BIP39 sizes: see 'BIP39_SIZES' in const_wallet.js)
-	// NB: behavior kept as is on purpose (pure refactoring, no behavior change):
-	//     - 12..21 words: substring of 'sha256_hex' AS IS (a '0x' prefix is NOT removed)
-	//     - 24 words or unknown word count: 'sha256_hex' without its '0x' prefix
+	// Returns the first 'entropy bits' of 'sha256_hex' for 'word_count' (BIP39 sizes: see 'BIP39_SIZES' in const_wallet.js),
+	// without its '0x' prefix (24 words or unknown word count: all of it)
 	static GetSHA256Substring( sha256_hex, word_count ) {
 		if ( EntropySize.IsTruncatedSize( word_count ) ) {
 			return EntropySize.TruncateToEntropySize( sha256_hex, word_count );

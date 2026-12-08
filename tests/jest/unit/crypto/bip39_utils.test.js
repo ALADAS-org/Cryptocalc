@@ -133,16 +133,13 @@ describe('BIP39 Utilities', () => {
       });
     });
 
-    test('throws an error when entropy is undefined', () => {
-      expect(() => {
-        Bip39Utils.EntropyToMnemonics(undefined);
-      }).toThrow();
+    // NB: an exception up to 0.5.36; no phrase since plan 2.7 (ValidateEntropy gives the reason)
+    test('no phrase when entropy is undefined', () => {
+      expect(Bip39Utils.EntropyToMnemonics(undefined)).toBe('');
     });
 
-    test('throws an error when entropy is empty string', () => {
-      expect(() => {
-        Bip39Utils.EntropyToMnemonics("");
-      }).toThrow();
+    test('no phrase when entropy is an empty string', () => {
+      expect(Bip39Utils.EntropyToMnemonics("")).toBe('');
     });
 
     test('all generated words are valid English BIP39 words', () => {
@@ -972,9 +969,9 @@ describe('GetWordIndexes (plan 2.8)', () => {
 });
 
 describe('Default values (plan 2.8)', () => {
-  test('EntropyToMnemonics: no entropy is an error', () => {
-    expect(() => Bip39Utils.EntropyToMnemonics(undefined, 'EN')).toThrow();
-    expect(() => Bip39Utils.EntropyToMnemonics('', 'EN')).toThrow();
+  test('EntropyToMnemonics: no entropy, no phrase (plan 2.7: no exception)', () => {
+    expect(Bip39Utils.EntropyToMnemonics(undefined, 'EN')).toBe('');
+    expect(Bip39Utils.EntropyToMnemonics('', 'EN')).toBe('');
   });
 
   test('GetChecksumBitCount: no word count = 12 words (4 bits)', () => {
